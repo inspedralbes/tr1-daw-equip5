@@ -44,6 +44,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
 
 // ---------- consultes ----------
 export const getRoom = (id) => rooms.get(id)
+export const getRooms = () => rooms.values()
 export const getMap = (mapId) => maps.get(mapId)
 export const getRoomOfPlayer = (socketId) => rooms.get(jugadorEnNave.get(socketId))
 

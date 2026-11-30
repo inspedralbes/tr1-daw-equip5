@@ -1,13 +1,20 @@
-import { getRoomOfPlayer, getMap } from '../state/rooms.js'
+import { getRoomOfPlayer, getRooms, getMap } from '../state/rooms.js'
 import { validarMovimiento } from '../state/movimiento.js'
- 
+
 // Nombres de los eventos. Tienen que coincidir con lo que emite/escucha el cliente
-// (services/movimiento.js) y con doc/protocol.md. Cambiad SOLO aquí si hace falta.
-export const EVENTO_MOVER = 'player:move'
+// (services/movimiento.js y PlazaCanvas.vue) y con doc/protocol.md.
+export const EVENTO_MOVER = 'player:move' // cliente -> servidor: { x, y, dir, anim? }
 export const EVENTO_CORREGIR = 'player:correct' // servidor -> cliente: { x, y }
- 
+export const EVENTO_POSICIONES = 'server:positions' // servidor -> cliente: [{ id, x, y, dir, anim }]
+export const EVENTO_POSICIONES_PROTO = 'players:positions' // servidor -> cliente: { positions, ts }
+
+export const TICK_MS = 100 // 10 Hz (cada 100 ms)
+
+// Salas donde algún jugador se ha movido desde el último tick
+const salasSucias = new Set()
+
 export function registerMovimientoHandlers(socket) {
-  socket.on(EVENTO_MOVER, (datos) => {
+  const onMover = (datos) => {
     const room = getRoomOfPlayer(socket.id)
     const jugador = room?.players.get(socket.id)
     if (!jugador) return // no está en ninguna nave: se ignora
@@ -15,19 +22,50 @@ export function registerMovimientoHandlers(socket) {
     const { ok, motivo } = validarMovimiento(jugador, datos, getMap(room.mapId))
 
     if (ok) {
-      // Posición válida: se la enviamos al resto de la nave
-      socket.to(room.id).emit('players:positions', {
-        positions: [{ id: socket.id, x: jugador.x, y: jugador.y, dir: jugador.dir, anim: jugador.anim }],
-        ts: Date.now(),
-      })
+      salasSucias.add(room.id)
       return
     }
 
-    // Payload mal formado: se ignora. Movimiento imposible: se le devuelve
-    // a la última posición buena para que el cliente se recoloque.
+    // Payload mal formado: se ignora sin más. Movimiento imposible: se le
+    // devuelve a la última posición buena para que el cliente se recoloque.
     if (motivo !== 'INVALID_PAYLOAD') {
       socket.emit(EVENTO_CORREGIR, { x: jugador.x, y: jugador.y })
     }
-  })
+  }
+
+  socket.on(EVENTO_MOVER, onMover)
+  socket.on('client:move', onMover)
 }
- 
+
+// Tick del servidor: cada TICK_MS difunde en lote (batch) las posiciones de cada sala
+// en la que haya habido movimiento.
+export function iniciarTickPosiciones(io) {
+  return setInterval(() => {
+    if (salasSucias.size === 0) return
+
+    const ts = Date.now()
+
+    for (const room of getRooms()) {
+      if (!salasSucias.has(room.id)) continue
+
+      const positions = []
+      for (const j of room.players.values()) {
+        if (j.x === undefined || j.y === undefined) continue
+        positions.push({
+          id: j.id,
+          x: j.x,
+          y: j.y,
+          dir: j.dir ?? 'down',
+          anim: j.anim ?? 'idle',
+        })
+      }
+
+      if (positions.length === 0) continue
+
+      io.to(room.id).volatile.emit(EVENTO_POSICIONES, positions)
+      io.to(room.id).volatile.emit(EVENTO_POSICIONES_PROTO, { positions, ts })
+    }
+
+    salasSucias.clear()
+  }, TICK_MS)
+}

@@ -3,7 +3,10 @@ import http from "http";
 import { Server } from "socket.io";
 import { registerLobbyHandlers, broadcastRooms } from "./handlers/lobby.js";
 import { registerRoomHandlers, avisarSalida } from "./handlers/room.js";
-import { registerMovimientoHandlers } from "./handlers/movimiento.js";
+import {
+  registerMovimientoHandlers,
+  iniciarTickPosiciones,
+} from "./handlers/movimiento.js";
 
 import {
   setUsuario,
@@ -57,6 +60,8 @@ io.on("connection", (socket) => {
     broadcastRooms(io);
   });
 });
+
+iniciarTickPosiciones(io);
 
 server.listen(PORT, () => {
   console.log(`Servidor en el puerto ${PORT}`);
