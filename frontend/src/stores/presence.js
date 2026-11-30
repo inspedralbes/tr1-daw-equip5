@@ -8,6 +8,11 @@ export const usePresenceStore = defineStore('presence', {
     escuchando: false,
   }),
 
+  getters: {
+    estoyEnUnaRoom: (state) => (userId) =>
+      state.rooms.find((nave) => nave.jugadores.some((j) => j.id === userId)),
+  },
+
   actions: {
     escuchar() {
       if (this.escuchando) return
