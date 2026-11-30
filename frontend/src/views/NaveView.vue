@@ -1,9 +1,12 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'   // ya lo tenías
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import PlazaCanvas from '@/components/PlazaCanvas.vue'
+import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 
 const user = useUserStore()
+const elementosMapa = ref([])
 const zonaActual = ref('')
 
 function alEntrarZona({ zoneId, name, members }) {

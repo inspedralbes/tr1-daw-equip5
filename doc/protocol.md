@@ -93,6 +93,7 @@ Llegenda: **C→S** client al servidor · **S→C** servidor al client · **Spri
 | `lobby:list-rooms` | C→S | `{}` | ack `data: { rooms: RoomSummary[] }` | S2 |
 | `lobby:rooms-updated` | S→C | `{ rooms: RoomSummary[] }` | Difusió als que són al lobby quan canvia una sala | S2 |
 | `room:join` | C→S | `{ roomId, name, avatarId }` | ack `data: { self: Player, players: Player[], objects: WorldObject[], mapId, iceServers: IceServer[], limits }` | S1 |
+| `room:enter` | C→S | `{ x, y }` (posició d'aparició del mapa) | ack `data: { self: Player, players: Player[] }`; difon `room:player-joined` a la resta i calcula la zona inicial. S'envia quan l'escena de Phaser ja està carregada (després de `lobby:game-started`) | S1 |
 | `room:player-joined` | S→C | `{ player: Player }` | Difusió a la resta de la sala | S1 |
 | `room:leave` | C→S | `{}` | ack `data: {}` | S1 |
 | `room:player-left` | S→C | `{ id }` | Difusió a la resta de la sala. En desconnexió també s'emet. | S1 |
@@ -124,7 +125,7 @@ Llegenda: **C→S** client al servidor · **S→C** servidor al client · **Spri
 
 ### 3.3 Zones i proximitat
 
-Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **llegeixen tant client com servidor**:
+Les zones es dibuixen a Tiled (capa `objetos`, objectes `type=room` i `type=intercom`) i s'exporten al mapa del servidor (`backend/src/maps/<mapId>.json`) amb `node scripts/exportar-zonas.mjs` (des de `backend/`). Cal tornar-lo a executar si es canvia el mapa a Tiled:
 
 ```jsonc
 { "id": "meeting-1", "type": "call", "rect": { "x": 320, "y": 160, "w": 192, "h": 128 }, "name": "Sala de reunions" }
@@ -132,11 +133,13 @@ Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **l
 
 Tipus de zona: `call` (tothom dins és al mateix grup de videotrucada), `chat` (només xat de zona), `info` (només UI, sense comunicació).
 
-El servidor calcula la zona de cada jugador a partir de la seva posició a cada `player:move` i emet només quan canvia.
+Al mapa de la nau (Alerta Roja) s'usen: `room` (cada sala; tothom dins és al mateix grup de videotrucada) i `intercom` (punts d'intercomunicador; en el sprint 2 formaran una única trucada compartida entre sales).
+
+El servidor calcula la zona de cada jugador a partir de la seva posició a cada moviment vàlid (`client:move`) i també en fer `room:enter`, i emet només quan canvia. Si un intercom és dins d'una sala, té prioritat l'intercom. Cada zona és una *room* de Socket.IO `zone:<roomId>:<zoneId>`.
 
 | Esdeveniment | Dir. | Payload | Efecte | Sprint |
 |---|---|---|---|---|
-| `zone:entered` | S→C | `{ zoneId, type, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren | S2 |
+| `zone:entered` | S→C | `{ zoneId, type, name, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren | S2 |
 | `zone:left` | S→C | `{ zoneId }` | Al jugador que surt | S2 |
 | `zone:member-joined` | S→C | `{ zoneId, id }` | Als que ja hi eren | S2 |
 | `zone:member-left` | S→C | `{ zoneId, id }` | Als que es queden | S2 |

@@ -10,7 +10,7 @@ import {
   getRoomOfPlayer,
 } from "../state/rooms.js";
 import { getUsuario } from "../state/usuarios.js";
-import { avisarSalida, getRoomOfPlayer } from "./room.js";
+import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 
 export const LOBBY = "lobby";

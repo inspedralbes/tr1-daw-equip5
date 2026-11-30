@@ -7,7 +7,6 @@ export const EVENTO_CORREGIR = "player:correct";
 
 export function registerMovimientoHandlers(socket) {
   socket.on(EVENTO_MOVER, (datos) => {
-    if (ok) actualizarZona(socket, room, jugador);
     const room = getRoomOfPlayer(socket.id);
     const jugador = room?.players.get(socket.id);
     if (!jugador) return;
@@ -23,5 +22,8 @@ export function registerMovimientoHandlers(socket) {
     if (!ok && motivo !== "INVALID_PAYLOAD") {
       socket.emit(EVENTO_CORREGIR, { x: jugador.x, y: jugador.y });
     }
+
+    // Movimiento válido: ¿ha cambiado de zona?
+    if (ok) actualizarZona(socket, room, jugador);
   });
 }
