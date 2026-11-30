@@ -1,4 +1,5 @@
 import { getRoomOfPlayer } from "../state/rooms.js";
+import { actualizarZona } from "./zonas.js";
 
 export function avisarSalida(io, roomId, socketId) {
   if (!roomId) return;
@@ -34,5 +35,6 @@ export function registerRoomHandlers(io, socket) {
     cb({ ok: true, data: { self: yo, players: otros } });
 
     socket.to(room.id).emit("room:player-joined", { player: yo });
+    actualizarZona(socket, room, yo);
   });
 }
