@@ -30,12 +30,9 @@ const error = computed(() => {
 
 const esValido = computed(() => error.value === '')
 
-// La nave en la que estoy, buscándome dentro de las listas de tripulantes.
-// Así no hace falta guardar "en qué nave estoy" por otro lado: si estoy en
-// alguna, aparezco en su lista de jugadores.
-const miNave = computed(() =>
-  presence.rooms.find((nave) => nave.jugadores.some((j) => j.id === user.id))
-)
+// La nave en la que estoy. Así no hace falta guardar "en qué nave estoy" por
+// otro lado: si estoy en alguna, aparezco en su lista de jugadores.
+const miNave = computed(() => presence.estoyEnUnaRoom(user.id))
 
 const miJugador = computed(() =>
   miNave.value?.jugadores.find((j) => j.id === user.id)

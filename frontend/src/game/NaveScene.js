@@ -59,8 +59,8 @@ export default class NaveScene extends Phaser.Scene {
     this.jugador = new JugadorLocal(this, { x: inicio.x, y: inicio.y, paredes })
 
     // ---------- #59: cámara que sigue al jugador ----------
-    const ancho = map.widthInPixels
-    const alto = map.heightInPixels
+    const ancho = map.widthInPixels // 1280
+    const alto = map.heightInPixels // 800
 
     // El mundo de la física mide lo mismo que el mapa
     this.physics.world.setBounds(0, 0, ancho, alto)
@@ -71,7 +71,7 @@ export default class NaveScene extends Phaser.Scene {
     camara.startFollow(this.jugador.sprite, true, 0.1, 0.1) // sigue al jugador con suavidad
 
     // Siempre lo último: avisa a Vue de que ya puede mandar 'player:init'
-    bus.emit('scene:ready')
+    bus.emit('scene:ready', { x: inicio.x, y: inicio.y })
   }
 
   update(time, delta) {

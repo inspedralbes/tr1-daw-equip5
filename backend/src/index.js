@@ -2,7 +2,14 @@ import express from "express";
 import http from "http";
 import { Server } from "socket.io";
 import { registerLobbyHandlers, broadcastRooms } from "./handlers/lobby.js";
-import { setUsuario, eliminarUsuario, listarUsuarios } from "./state/usuarios.js";
+import { registerRoomHandlers, avisarSalida } from "./handlers/room.js";
+
+import {
+  setUsuario,
+  eliminarUsuario,
+  listarUsuarios,
+} from "./state/usuarios.js";
+
 import { leaveRoom } from "./state/rooms.js";
 
 const app = express();
@@ -25,6 +32,7 @@ io.on("connection", (socket) => {
   console.log("Conectado:", socket.id);
 
   registerLobbyHandlers(io, socket); // eventos lobby:list-rooms, lobby:create-room, lobby:join-room...
+  registerRoomHandlers(io, socket);
 
   // El jugador dice quién es (nombre + color) al entrar en el hangar
   socket.on("user:hello", (datos) => {
@@ -40,7 +48,8 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("Desconectado:", socket.id);
-    leaveRoom(socket.id); // si estaba en una nave, sale de ella (y asciende capitán si hacía falta)
+    const roomId = leaveRoom(socket.id); // leaveRoom ya devolvía la nave de la que sale
+    avisarSalida(io, roomId, socket.id); // ← nuevo: los demás quitan su astronauta
     eliminarUsuario(socket.id);
     enviarEstadoLobby();
     broadcastRooms(io);
