@@ -128,6 +128,7 @@ onUnmounted(() => {
   border-radius: 8px;
   overflow: hidden;
 }
+
 .lienzo-phaser :deep(canvas) {
   display: block;
 }
