@@ -4,6 +4,9 @@ import { useRouter } from 'vue-router'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { usePresenceStore } from '@/stores/presence'
+import { useGameStore } from '@/stores/game'
+
+const game = useGameStore()
 
 const router = useRouter()
 const user = useUserStore()
@@ -111,14 +114,14 @@ function despegar() {
     if (!respuesta?.ok) {
       errorNave.value = respuesta?.error?.message || 'No se ha podido despegar'
     }
-    // si todo va bien, el servidor manda "lobby:game-started" y navegamos en el listener de abajo
   })
 }
 
 // Cuando el capitán despega, el servidor solo avisa a la tripulación de esa
 // nave (socket.join de por medio), así que cualquiera que reciba esto va a /nave/:roomId
-function irANave({ roomId }) {
-  router.push(`/nave/${roomId}`)
+function irANave(datos) {
+  game.start(datos)                      // guardar ANTES de navegar
+  router.push(`/nave/${datos.roomId}`)
 }
 
 onMounted(() => socket.on('game:started', irANave))
@@ -147,11 +150,7 @@ onUnmounted(() => socket.off('game:started', irANave))
                 Tripulantes {{ nave.jugadores.length }}/{{ nave.maxPlayers }} · {{ estadoNave(nave) }}
               </p>
             </div>
-            <button
-              type="button"
-              :disabled="!puedeUnirse(nave) || miNave"
-              @click="unirse(nave.id)"
-            >
+            <button type="button" :disabled="!puedeUnirse(nave) || miNave" @click="unirse(nave.id)">
               Unirse
             </button>
           </li>
@@ -218,18 +217,62 @@ onUnmounted(() => socket.off('game:started', irANave))
 </template>
 
 <style scoped>
-.columnas { display: flex; gap: 24px; }
-.panel { flex: 1; border: 2px solid #333; border-radius: 8px; padding: 16px; }
-.punto { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; }
-ul { list-style: none; padding: 0; }
-li { padding: 6px 0; }
-.vacio { color: #888; }
-.nave { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.detalle { margin: 0; color: #888; font-size: 0.9em; }
-.acciones { display: flex; gap: 12px; margin-top: 12px; }
+.columnas {
+  display: flex;
+  gap: 24px;
+}
+
+.panel {
+  flex: 1;
+  border: 2px solid #333;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.punto {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  padding: 6px 0;
+}
+
+.vacio {
+  color: #888;
+}
+
+.nave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detalle {
+  margin: 0;
+  color: #888;
+  font-size: 0.9em;
+}
+
+.acciones {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+
 .error {
   color: #d64545;
 }
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
