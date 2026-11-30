@@ -106,6 +106,7 @@ function marcarListo() {
 
 function salirNave() {
   socket.emit('lobby:leave-room')
+  game.reset()
 }
 
 function despegar() {
