@@ -53,9 +53,16 @@ export default class JugadorLocal {
     this.alCongelar = (valor) => {
       this.congelado = valor
     }
+    this.alCorregir = ({ x, y }) => {
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        this.sprite.setPosition(x, y)
+        this.etiqueta.setPosition(x, y - 24)
+      }
+    }
 
     bus.on('player:init', this.alIniciar)
     bus.on('player:freeze', this.alCongelar)
+    bus.on('player:correct', this.alCorregir)
 
     // Limpiar al cerrar la escena (si no, los mensajes llegarían repetidos)
     scene.events.once('shutdown', () => this.destruir())
@@ -125,5 +132,6 @@ export default class JugadorLocal {
   destruir() {
     bus.off('player:init', this.alIniciar)
     bus.off('player:freeze', this.alCongelar)
+    bus.off('player:correct', this.alCorregir)
   }
 }
