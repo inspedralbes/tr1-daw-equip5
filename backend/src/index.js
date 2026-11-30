@@ -7,6 +7,7 @@ import {
   registerMovimientoHandlers,
   iniciarTickPosiciones,
 } from "./handlers/movimiento.js";
+import { registerRtcHandlers } from "./handlers/rtc.js";
 
 import {
   setUsuario,
@@ -38,6 +39,7 @@ io.on("connection", (socket) => {
   registerLobbyHandlers(io, socket); // eventos lobby:list-rooms, lobby:create-room, lobby:join-room...
   registerRoomHandlers(io, socket);
   registerMovimientoHandlers(socket);
+  registerRtcHandlers(io, socket);
 
   // El jugador dice quién es (nombre + color) al entrar en el hangar
   socket.on("user:hello", (datos) => {
