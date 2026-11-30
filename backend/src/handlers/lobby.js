@@ -1,6 +1,6 @@
 import {
   listRooms, createRoom, deleteRoomIfEmpty, summarize,
-  joinRoom, leaveRoom, setReady, startGame, getRoomOfPlayer
+  joinRoom, leaveRoom, setReady, startGame, getRoomOfPlayer, gameStartedPayload
 } from '../state/rooms.js'
 import { getUsuario } from '../state/usuarios.js'
 
@@ -120,7 +120,7 @@ export function registerLobbyHandlers(io, socket) {
     if (result.error) return cb(fail(result.error))
 
     cb({ ok: true })
-    io.to(result.room.id).emit('lobby:game-started', { roomId: result.room.id })
+    io.to(result.room.id).emit('game:started', gameStartedPayload(result.room))
     broadcastRooms(io)
   })
 }

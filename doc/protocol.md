@@ -1,7 +1,7 @@
-# Pixel Plaza · Protocol de comunicació (v1)
+# Alerta Roja · Protocol de comunicació (v2)
 
-> Estat: **v1 – esborrany del kick-off**, pendent de validar amb els esbossos d'UX/UI.
-> Abast: esdeveniments de Socket.IO (lobby → sala → moviment → zones → xat → interacció) i senyalització de WebRTC.
+> Estat: **v2 – noms d'esdeveniments unificats** amb `doc/arquitectura/bus-vue-phaser.md` i `doc/ux/README.md`. Els esdeveniments de la §3.0 ja estan implementats al backend; la resta són el contracte per implementar.
+> Abast: esdeveniments de Socket.IO (registre → lobby → sala → moviment → zones → xat → interacció → partida) i senyalització de WebRTC.
 > Els noms d'esdeveniments i els *payloads* són el contracte entre client (Vue/Phaser) i servidor (Node). **Qualsevol canvi s'ha d'acordar i reflectir en aquest fitxer abans d'implementar-lo.**
 
 ---
@@ -39,11 +39,19 @@
 | `ROOM_NOT_FOUND` | La sala no existeix |
 | `ROOM_FULL` | Sala amb `maxPlayers` assolit |
 | `NAME_TAKEN` | Ja hi ha algú amb aquest nom a la sala |
-| `NOT_IN_ROOM` | L'esdeveniment requereix haver fet `room:join` abans |
+| `NOT_IN_ROOM` | L'esdeveniment requereix ser dins d'una nau (`lobby:create-room` o `lobby:join-room`) |
 | `NOT_IN_ZONE` | Es demana una acció de zona però el jugador no hi és |
 | `RATE_LIMITED` | Massa missatges en poc temps |
 | `PEER_NOT_ALLOWED` | Senyalització RTC cap a un jugador que no és al mateix grup de trucada |
 | `CALL_FULL` | El grup de trucada ha arribat al màxim (`maxCallSize`) |
+| `MAP_NOT_FOUND` | El `mapId` demanat no existeix |
+| `ROOM_NAME_TAKEN` | Ja hi ha una nau amb aquest nom |
+| `TOO_MANY_ROOMS` | S'ha arribat al màxim de naus creades |
+| `ROOM_IN_MISSION` | La nau ja ha enlairat i no admet més jugadors |
+| `ALREADY_IN_ROOM` | El jugador ja és dins d'una altra nau |
+| `NOT_CAPTAIN` | Només el capità pot fer aquesta acció |
+| `NOT_ENOUGH_PLAYERS` | Calen com a mínim 2 tripulants per enlairar |
+| `NOT_EVERYONE_READY` | Encara no tots els tripulants són a punt |
 
 ---
 
@@ -63,12 +71,19 @@ interface Player {
   media: { audio: boolean; video: boolean };
 }
 
+interface LobbyUser { id: string; name: string; color: string }   // color = "#rrggbb"
+
+interface LobbyPlayer { id: string; name: string; color: string; ready: boolean }
+
+// Tal com el construeix `summarize()` a backend/src/state/rooms.js
 interface RoomSummary {
   id: string;
   name: string;
   mapId: string;
-  playerCount: number;
   maxPlayers: number;
+  capitanId: string | null;
+  enMision: boolean;       // true des que el capità enlaira
+  jugadores: LobbyPlayer[]; // (nom en castellà al codi actual)
 }
 
 interface WorldObject {
@@ -86,35 +101,55 @@ interface IceServer { urls: string | string[]; username?: string; credential?: s
 
 Llegenda: **C→S** client al servidor · **S→C** servidor al client · **Sprint** és una proposta; l'equip la pot reajustar.
 
-### 3.1 Lobby i sala
+### 3.0 Registre i lobby (implementat al backend)
+
+Són els esdeveniments de l'Entrada i l'Hangar. Les peticions amb resposta segueixen el format d'*ack* de la §1.1.
 
 | Esdeveniment | Dir. | Payload | Resposta / Efecte | Sprint |
 |---|---|---|---|---|
-| `lobby:list-rooms` | C→S | `{}` | ack `data: { rooms: RoomSummary[] }` | S2 |
-| `lobby:rooms-updated` | S→C | `{ rooms: RoomSummary[] }` | Difusió als que són al lobby quan canvia una sala | S2 |
-| `room:join` | C→S | `{ roomId, name, avatarId }` | ack `data: { self: Player, players: Player[], objects: WorldObject[], mapId, iceServers: IceServer[], limits }` | S1 |
+| `user:hello` | C→S | `{ name, avatar }` | Sense ack. `name` 2–16 caràcters (després de `trim`); `avatar` = color `#rrggbb`. Registra l'usuari i el servidor difon `lobby:users-updated`. **El client l'ha de tornar a enviar a cada `connect`**, també en reconnectar | S1 |
+| `lobby:users-updated` | S→C | `{ users: LobbyUser[] }` | Llista d'usuaris connectats | S1 |
+| `lobby:list-rooms` | C→S | `{}` | ack `data: { rooms: RoomSummary[] }` | S1 |
+| `lobby:rooms-updated` | S→C | `{ rooms: RoomSummary[] }` | Difusió als que són al lobby quan canvia una nau | S1 |
+| `lobby:create-room` | C→S | `{ name, mapId, maxPlayers? }` | ack `data: { room: RoomSummary }`. `name` 3–30 caràcters. Qui la crea hi entra i en passa a ser el capità. Errors: `INVALID_PAYLOAD`, `ALREADY_IN_ROOM`, `MAP_NOT_FOUND`, `ROOM_NAME_TAKEN`, `TOO_MANY_ROOMS`, `RATE_LIMITED` (1 creació cada 5 s) | S1 |
+| `lobby:join-room` | C→S | `{ roomId }` | ack `data: { room: RoomSummary }`. Errors: `ROOM_NOT_FOUND`, `ROOM_IN_MISSION`, `ROOM_FULL`, `ALREADY_IN_ROOM` | S1 |
+| `lobby:leave-room` | C→S | `{}` | ack `{ ok: true }` | S1 |
+| `lobby:ready` | C→S | `{ ready: boolean }` | Sense ack. Es marca llest / no llest i es difon `lobby:rooms-updated` | S1 |
+| `lobby:start-game` | C→S | `{}` | ack `{ ok: true }`. Errors: `NOT_IN_ROOM`, `NOT_CAPTAIN`, `NOT_ENOUGH_PLAYERS`, `NOT_EVERYONE_READY` | S1 |
+| `game:started` | S→C | `{ roomId, endsAt, serverTime, ship: { oxygen } }` | A tots els de la nau quan el capità enlaira. `endsAt` = fi de la missió (ms, hora del servidor); `serverTime` = hora del servidor en enviar-ho (el client calcula `serverTime - Date.now()` per corregir la diferència de rellotges); `ship.oxygen` = oxigen inicial. El client ho desa al `useGameStore` i navega a `/nave/:roomId` | S1 |
+
+**Notes**
+
+- Una nau sense jugadors que no sigui permanent s'esborra; una de nova que ningú ocupa s'esborra al cap d'1 minut.
+- Pendent: `lobby:users-updated` s'envia ara a tots els sockets; hauria d'anar només al canal `lobby`.
+
+### 3.1 Sala (ja dins la nau)
+
+| Esdeveniment | Dir. | Payload | Resposta / Efecte | Sprint |
+|---|---|---|---|---|
+| `room:enter` | C→S | `{}` | Es emet en muntar la vista de la nau (després de `game:started`). El servidor respon amb `room:state` | S1 |
+| `room:state` | S→C | `{ self: Player, players: Player[], objects: WorldObject[], mapId, iceServers: IceServer[], limits }` | Estat complet de la nau per a qui acaba d'entrar | S1 |
 | `room:player-joined` | S→C | `{ player: Player }` | Difusió a la resta de la sala | S1 |
-| `room:leave` | C→S | `{}` | ack `data: {}` | S1 |
 | `room:player-left` | S→C | `{ id }` | Difusió a la resta de la sala. En desconnexió també s'emet. | S1 |
 | `player:update` | C→S | `{ name?, avatarId? , media?: {audio, video} }` | ack amb el `Player` actualitzat | S2 |
 | `player:updated` | S→C | `{ id, name?, avatarId?, media? }` | Difusió a la sala | S2 |
 
 **Notes**
 
-- Al ser el primer cop, el `room:join` ja retorna l'estat complet (`players`, `objects`): no cal cap esdeveniment `room:state` addicional.
-- `limits` = `{ maxCallSize: 6, chatMaxLength: 280, moveRateHz: 15 }`, perquè client i servidor comparteixin les constants.
-- En MVP1 pot existir només una sala fixa (`roomId: "plaza"`) i `lobby:*` es pot ometre.
+- Entrar a una nau passa en dos temps: a l'Hangar (`lobby:join-room`, §3.0) i, un cop iniciada la partida, a la vista de la nau (`room:enter` → `room:state`). Sortir de la nau és `lobby:leave-room`.
+- El `room:enter` s'ha d'emetre **després** d'haver registrat els listeners de `room:state`, `room:player-joined`, etc.; si no, la resposta es perd.
+- `limits` = `{ maxCallSize: 6, chatMaxLength: 280, moveRateHz: 10 }`, perquè client i servidor comparteixin les constants.
 
 ### 3.2 Moviment
 
 | Esdeveniment | Dir. | Payload | Efecte | Sprint |
 |---|---|---|---|---|
 | `player:move` | C→S (volàtil) | `{ x, y, dir, anim }` | El servidor valida i actualitza l'estat | S1 |
-| `player:moved` | S→C | `{ id, x, y, dir, anim, ts }` | Difusió a la sala, **excepte** l'emissor | S1 |
+| `players:positions` | S→C | `{ positions: { id, x, y, dir, anim }[], ts }` | Difusió **en lot** a la sala (tick de 10–15 Hz), sense incloure el receptor | S1 |
 
 **Regles**
 
-- El client emet `player:move` com a màxim a **15 Hz** i només si la posició o l'animació han canviat. Cal enviar un últim missatge amb `anim: "idle"` en aturar-se.
+- El client emet `player:move` com a màxim a **10 Hz** (un cop cada 100 ms) i només si la posició o l'animació han canviat. Cal enviar un últim missatge amb `anim: "idle"` en aturar-se.
 - Els clients remots **interpolen** entre posicions rebudes (no es teletransporta l'sprite).
 - Validació al servidor: dins dels límits del mapa, velocitat màxima (≈ `speed * Δt * 1.5`), no travessar col·lisions fixes si es té el mapa carregat. Si és invàlid, el servidor ignora el missatge i envia `player:correct`.
 
@@ -124,7 +159,7 @@ Llegenda: **C→S** client al servidor · **S→C** servidor al client · **Spri
 
 ### 3.3 Zones i proximitat
 
-Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **llegeixen tant client com servidor**:
+Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **llegeixen tant client com servidor**. (Pendent: ara el servidor només té un mapa mínim a `backend/src/maps/nave.json` i el client el de Tiled a `public/assets/maps/`; cal una única font.)
 
 ```jsonc
 { "id": "meeting-1", "type": "call", "rect": { "x": 320, "y": 160, "w": 192, "h": 128 }, "name": "Sala de reunions" }
@@ -162,7 +197,7 @@ Els esdeveniments de zona són el **disparador** de la videotrucada (veure §4).
 | `object:interact` | C→S | `{ objectId, action?: string, data?: object }` | ack `data: { state }`. El servidor comprova que el jugador és a prop (≤ `INTERACT_RADIUS`) | S2 |
 | `object:state` | S→C | `{ objectId, state, by: string, ts }` | Difusió a la sala quan l'estat canvia (p. ex. una porta s'obre) | S2 |
 
-> L'estat inicial dels objectes viatja a `room:join`. Els tipus d'objecte i les `action` concretes les defineix cada temàtica; aquí només es fixa el sobre.
+> L'estat inicial dels objectes viatja a `room:state`. Els tipus d'objecte i les `action` concretes les defineix cada temàtica; aquí només es fixa el sobre.
 
 ### 3.6 Estat dels mitjans
 
@@ -170,6 +205,27 @@ Els esdeveniments de zona són el **disparador** de la videotrucada (veure §4).
 |---|---|---|---|---|
 | `media:state` | C→S | `{ audio: boolean, video: boolean }` | Actualitza `player.media` | S3 |
 | `media:state-changed` | S→C | `{ id, audio, video }` | Difusió a la sala (per mostrar icones de micro/càmera mutejats) | S3 |
+
+---
+
+### 3.7 Partida (específic d'Alerta Roja)
+
+Contracte pendent d'implementar. Els noms són definitius; els *payloads* marcats «pendent» s'han de definir abans d'implementar-los.
+
+| Esdeveniment | Dir. | Payload | Efecte | Sprint |
+|---|---|---|---|---|
+| `game:state` | S→C | pendent (oxigen, temps, avaries actives) | Estat global de la nau per al HUD | S3 |
+| `game:failure` | S→C | `{ roomZone, … }` (resta pendent) | Salta una avaria: la sala es posa vermella | S3 |
+| `console:open` | C→S | `{ consoleId }` | El jugador prem **E** davant una consola; el servidor comprova que és a la sala de l'avaria | S3 |
+| `panel:data` | S→C | pendent | Dades del panell de reparació (només per a qui és a la sala) | S3 |
+| `manual:open` | C→S | pendent | Demana les pàgines del manual (només al pont) | S3 |
+| `manual:data` | S→C | pendent | Contingut del manual per a les avaries actives | S3 |
+| `repair:attempt` | C→S | pendent | Intent de reparació | S3 |
+| `repair:result` | S→C | pendent | Resultat de l'intent (correcte / incorrecte) | S3 |
+| `call:started` / `call:ended` | S→C | pendent | Inici i fi d'una trucada d'intercomunicador entre sales | S3 |
+| `game:over` | S→C | pendent | Fi de partida (victòria o derrota); el client navega a l'informe | S3 |
+
+A més, `GET /api/leaderboard` retorna el rànquing (REST, no Socket.IO).
 
 ---
 
@@ -202,7 +258,7 @@ Si no, respon `rtc:error` amb `PEER_NOT_ALLOWED` i no reenvia res. El servidor *
 
 ### 4.3 Servidors ICE (STUN/TURN)
 
-- Es lliuren al client dins l'*ack* de `room:join` (`iceServers`), no pas codificats al front.
+- Es lliuren al client dins `room:state` (`iceServers`), no pas codificats al front.
 - STUN públic + **TURN propi (coturn)** al `docker-compose`, amb credencials **temporals** generades pel servidor (mode `use-auth-secret`, usuari = `timestamp:id`, caducitat d'1 h).
 
 ### 4.4 Cicle de vida d'una trucada
@@ -248,15 +304,17 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 
 ## 5. Cicle de vida de la connexió
 
-1. `connect` → el client **no** és encara a cap sala. Només pot emetre `lobby:*` i `room:join`.
-2. `room:join` (ack OK) → el jugador queda registrat; la resta rep `room:player-joined`.
-3. Joc normal: `player:move`, `chat:*`, `object:*`, zones, RTC…
-4. `disconnect` (o `room:leave`) → el servidor:
+1. `connect` → el client **no** és encara a cap nau. Només pot emetre `user:hello` i `lobby:*`.
+2. `user:hello` (a cada connexió) → el servidor el registra.
+3. `lobby:create-room` / `lobby:join-room` → entra a una nau a l'Hangar.
+4. `game:started` → el client navega a la nau i emet `room:enter`; el servidor respon `room:state` i la resta rep `room:player-joined`.
+5. Joc normal: `player:move`, `players:positions`, `chat:*`, `object:*`, zones, RTC…
+6. `disconnect` (o `lobby:leave-room`) → el servidor:
    - elimina el jugador de la sala i de la seva zona,
    - emet `room:player-left` i `zone:member-left`,
    - allibera les seves dades.
 
-**Reconnexió (stretch goal, no inclosa a v1):** el servidor entregarà un `sessionToken` a `room:join`; en reconnectar, el client emetria `session:resume { token }` i el servidor mantindria el jugador reservat durant 30 s.
+**Reconnexió (stretch goal, no inclosa a v2):** el servidor entregarà un `sessionToken` a `room:state`; en reconnectar, el client emetria `session:resume { token }` i el servidor mantindria el jugador reservat durant 30 s.
 
 ---
 
@@ -272,17 +330,18 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 
 ## 7. Integració amb el client (resum)
 
-- Un únic mòdul `services/socket.js` crea la connexió i **tradueix els esdeveniments rebuts** en accions dels *stores* de Pinia. L'enunciat n'exigeix com a mínim tres: l'usuari actual (`useUserStore`), la llista d'usuaris presents (`usePlayersStore`) i l'estat de les trucades (`useCallStore`). A més, l'equip hi afegeix `useChatStore` (xat) i `useGlobalStore` (vista actual, connexió, avisos i dades del resum). `useWorldStore` (estat dels objectes) és opcional i només si la temàtica el necessita.
-- Phaser **no parla directament amb Socket.IO**: emet i escolta a través d'un bus d'esdeveniments / el *store* (detall a `docs/arquitectura.md`).
+- Un únic mòdul `services/socket.js` crea la connexió i **tradueix els esdeveniments rebuts** en accions dels *stores* de Pinia. L'enunciat n'exigeix com a mínim tres: l'usuari actual (`useUserStore`), la llista d'usuaris presents (`usePlayersStore`) i l'estat de les trucades (`useCallStore`). A més, l'equip hi afegeix `useChatStore` (xat) i `usePresenceStore` (usuaris connectats i llista de naus de l'Hangar). `useWorldStore` (estat dels objectes) és opcional i només si la temàtica el necessita.
+- Phaser **no parla directament amb Socket.IO**: emet i escolta a través d'un bus d'esdeveniments / el *store* (detall a `doc/arquitectura/bus-vue-phaser.md`).
 - `useCallStore` gestiona les `RTCPeerConnection` i reacciona a `zone:*` i `rtc:*`.
 
 | Esdeveniment rebut | Store que l'escolta |
 |---|---|
-| ack de `room:join` (`self`), `player:correct` | `user` |
-| `room:*`, `player:moved`, `player:updated`, `media:state-changed` | `players` |
+| `room:state` (`self`), `player:correct` | `user` |
+| `room:state` (`players`), `room:player-*`, `players:positions`, `player:updated`, `media:state-changed` | `players` |
+| `lobby:users-updated`, `lobby:rooms-updated` | `presence` |
 | `zone:*`, `proximity:update`, `rtc:*` | `call` |
 | `chat:message` | `chat` |
-| `connect`, `disconnect` | `global` |
+| `connect` (i reconnexions) | `user` (`socket.js` actualitza l'`id` i reenvia `user:hello`) |
 | `object:state` | `world` (opcional) |
 
 ---
@@ -291,9 +350,10 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 
 | Sprint | Esdeveniments que han de funcionar |
 |---|---|
-| **S1 – Entrar i moure's** | `room:join`, `room:player-joined`, `room:player-left`, `room:leave`, `player:move`, `player:moved` |
-| **S2 – Trobar-se i interactuar** | `zone:*`, `chat:send`/`chat:message`, `object:interact`/`object:state`, `player:update`/`updated`, `player:correct`, `lobby:*` (si hi ha sales múltiples) |
+| **S1 – Entrar i moure's** | `user:hello`, `lobby:*`, `game:started`, `room:enter`, `room:state`, `room:player-joined`, `room:player-left`, `player:move`, `players:positions` |
+| **S2 – Trobar-se i interactuar** | `zone:*`, `chat:send`/`chat:message`, `object:interact`/`object:state`, `player:update`/`updated`, `player:correct` |
 | **S3 – Videotrucada** | `rtc:offer`, `rtc:answer`, `rtc:ice-candidate`, `rtc:hangup`, `rtc:error`, `media:state`/`state-changed`, `proximity:update` (opcional) |
+| **Partida (Alerta Roja)** | `game:state`, `game:failure`, `console:open`, `panel:data`, `manual:open`, `manual:data`, `repair:attempt`, `repair:result`, `call:started`/`call:ended`, `game:over` |
 
 ---
 
@@ -313,3 +373,4 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 | Versió | Data | Canvis |
 |---|---|---|
 | v1 | 2026-11-24 | Primera versió (kick-off) |
+| v2 | 2026-11-27 | Noms unificats amb el bus i la documentació d'UX. Afegits `user:hello` i el lobby real (§3.0), `room:enter`/`room:state` en lloc de `room:join`, `players:positions` en lloc de `player:moved`, límit de moviment a 10 Hz, partida d'Alerta Roja (§3.7) i nous codis d'error |
