@@ -4,6 +4,7 @@ import Phaser from 'phaser'
 import NaveScene from '@/game/NaveScene'
 import { bus } from '@/game/bus'
 import { useUserStore } from '@/stores/user'
+import { socket } from '@/services/socket'
 
 const emit = defineEmits(['ready', 'mapaCargado'])
 
@@ -21,9 +22,30 @@ function alRecibirElementos(elementos) {
 
 // Cuando la escena está lista: avisamos a NaveView y le decimos a Phaser quién soy
 // (Phaser no puede leer Pinia, así que se lo pasamos por el bus)
-function alEscenaLista() {
+// Cuando la escena está lista: avisamos a NaveView, le decimos a Phaser quién soy
+// y le decimos al servidor que ya estamos dentro de la nave
+function alEscenaLista(posicion) {
   emit('ready')
   bus.emit('player:init', { id: user.id, name: user.name, color: user.color })
+
+  socket.timeout(5000).emit('room:enter', posicion, (err, res) => {
+    if (err || !res?.ok) {
+      console.warn('No se ha podido entrar en la nave', err || res?.error)
+      return
+    }
+    // Los que ya estaban en la nave: Phaser crea sus astronautas
+    bus.emit('game:init', { myId: user.id, users: res.data.players })
+  })
+}
+
+// Servidor → Phaser: alguien ha llegado a la nave
+function alEntrarJugador({ player }) {
+  bus.emit('remote:joined', player)
+}
+
+// Servidor → Phaser: alguien se ha ido de la nave
+function alSalirJugador({ id }) {
+  bus.emit('remote:left', { id })
 }
 
 onMounted(() => {
@@ -32,6 +54,9 @@ onMounted(() => {
   // Antes de crear el juego, para no perder los avisos de la escena
   bus.on('scene:ready', alEscenaLista)
   bus.on('mapa:elementos', alRecibirElementos)
+
+  socket.on('room:player-joined', alEntrarJugador)
+  socket.on('room:player-left', alSalirJugador)
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -66,6 +91,10 @@ onUnmounted(() => {
   game = null
 
   bus.all.clear() // norma 3 del documento del bus: si no, los mensajes llegan repetidos
+
+  socket.off('room:player-joined', alEntrarJugador)
+  socket.off('room:player-left', alSalirJugador)
+
 })
 </script>
 
