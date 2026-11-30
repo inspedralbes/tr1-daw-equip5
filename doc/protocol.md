@@ -127,8 +127,7 @@ Són els esdeveniments de l'Entrada i l'Hangar. Les peticions amb resposta segue
 
 | Esdeveniment | Dir. | Payload | Resposta / Efecte | Sprint |
 |---|---|---|---|---|
-| `room:enter` | C→S | `{}` | Es emet en muntar la vista de la nau (després de `game:started`). El servidor respon amb `room:state` | S1 |
-| `room:state` | S→C | `{ self: Player, players: Player[], objects: WorldObject[], mapId, iceServers: IceServer[], limits }` | Estat complet de la nau per a qui acaba d'entrar | S1 |
+| `room:enter` | C→S | `{ x, y }` (posició d'aparició del mapa) | ack `data: { self: Player, players: Player[] }`; difon `room:player-joined` a la resta i calcula la zona inicial. S'envia quan l'escena de Phaser ja està carregada (després de `game:started`) | S1 |
 | `room:player-joined` | S→C | `{ player: Player }` | Difusió a la resta de la sala | S1 |
 | `room:player-left` | S→C | `{ id }` | Difusió a la resta de la sala. En desconnexió també s'emet. | S1 |
 | `player:update` | C→S | `{ name?, avatarId? , media?: {audio, video} }` | ack amb el `Player` actualitzat | S2 |
@@ -136,8 +135,8 @@ Són els esdeveniments de l'Entrada i l'Hangar. Les peticions amb resposta segue
 
 **Notes**
 
-- Entrar a una nau passa en dos temps: a l'Hangar (`lobby:join-room`, §3.0) i, un cop iniciada la partida, a la vista de la nau (`room:enter` → `room:state`). Sortir de la nau és `lobby:leave-room`.
-- El `room:enter` s'ha d'emetre **després** d'haver registrat els listeners de `room:state`, `room:player-joined`, etc.; si no, la resposta es perd.
+- Entrar a una nau passa en dos temps: a l'Hangar (`lobby:join-room`, §3.0) i, un cop iniciada la partida, a la vista de la nau (`room:enter`, que respon amb un *ack* amb l'estat). Sortir de la nau és `lobby:leave-room`.
+- El `room:enter` s'ha d'emetre **després** d'haver registrat els listeners de `room:player-joined`, `zone:*`, etc.; si no, es perden els primers avisos.
 - `limits` = `{ maxCallSize: 6, chatMaxLength: 280, moveRateHz: 10 }`, perquè client i servidor comparteixin les constants.
 
 ### 3.2 Moviment
@@ -159,7 +158,7 @@ Són els esdeveniments de l'Entrada i l'Hangar. Les peticions amb resposta segue
 
 ### 3.3 Zones i proximitat
 
-Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **llegeixen tant client com servidor**. (Pendent: ara el servidor només té un mapa mínim a `backend/src/maps/nave.json` i el client el de Tiled a `public/assets/maps/`; cal una única font.)
+Les zones es dibuixen a Tiled (capa `objetos`, objectes `type=room` i `type=intercom`) i s'exporten al mapa del servidor (`backend/src/maps/<mapId>.json`) amb `node scripts/exportar-zonas.mjs` (des de `backend/`). Cal tornar-lo a executar si es canvia el mapa a Tiled:
 
 ```jsonc
 { "id": "meeting-1", "type": "call", "rect": { "x": 320, "y": 160, "w": 192, "h": 128 }, "name": "Sala de reunions" }
@@ -167,11 +166,13 @@ Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **l
 
 Tipus de zona: `call` (tothom dins és al mateix grup de videotrucada), `chat` (només xat de zona), `info` (només UI, sense comunicació).
 
-El servidor calcula la zona de cada jugador a partir de la seva posició a cada `player:move` i emet només quan canvia.
+Al mapa de la nau (Alerta Roja) s'usen: `room` (cada sala; tothom dins és al mateix grup de videotrucada) i `intercom` (punts d'intercomunicador; en el sprint 2 formaran una única trucada compartida entre sales).
+
+El servidor calcula la zona de cada jugador a partir de la seva posició a cada moviment vàlid (`client:move`) i també en fer `room:enter`, i emet només quan canvia. Si un intercom és dins d'una sala, té prioritat l'intercom. Cada zona és una *room* de Socket.IO `zone:<roomId>:<zoneId>`.
 
 | Esdeveniment | Dir. | Payload | Efecte | Sprint |
 |---|---|---|---|---|
-| `zone:entered` | S→C | `{ zoneId, type, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren | S2 |
+| `zone:entered` | S→C | `{ zoneId, type, name, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren | S2 |
 | `zone:left` | S→C | `{ zoneId }` | Al jugador que surt | S2 |
 | `zone:member-joined` | S→C | `{ zoneId, id }` | Als que ja hi eren | S2 |
 | `zone:member-left` | S→C | `{ zoneId, id }` | Als que es queden | S2 |
@@ -373,4 +374,4 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 | Versió | Data | Canvis |
 |---|---|---|
 | v1 | 2026-11-24 | Primera versió (kick-off) |
-| v2 | 2026-11-27 | Noms unificats amb el bus i la documentació d'UX. Afegits `user:hello` i el lobby real (§3.0), `room:enter`/`room:state` en lloc de `room:join`, `players:positions` en lloc de `player:moved`, límit de moviment a 10 Hz, partida d'Alerta Roja (§3.7) i nous codis d'error |
+| v2 | 2026-11-27 | Noms unificats amb el bus i la documentació d'UX. Afegits `user:hello` i el lobby real (§3.0), `room:enter`/`room:state` en lloc de `room:join`, `players:positions` en lloc de `player:moved`, límit de moviment a 10 Hz, partida d'Alerta Roja (§3.7) i nous codis d'error |

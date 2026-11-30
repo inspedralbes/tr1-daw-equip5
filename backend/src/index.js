@@ -15,7 +15,8 @@ import {
   listarUsuarios,
 } from "./state/usuarios.js";
 
-import { leaveRoom } from "./state/rooms.js";
+import { salirDeZona } from "./handlers/zonas.js";
+import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
 
 const app = express();
 const server = http.createServer(app); // HTTP server shared by Express and Socket.IO
@@ -55,8 +56,10 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log("Desconectado:", socket.id);
-    const roomId = leaveRoom(socket.id); // leaveRoom ya devolvía la nave de la que sale
-    avisarSalida(io, roomId, socket.id); // ← nuevo: los demás quitan su astronauta
+    const room = getRoomOfPlayer(socket.id);
+    salirDeZona(socket, room, room?.players.get(socket.id)); // ← nuevo: avisa a los de su zona
+    const roomId = leaveRoom(socket.id);
+    avisarSalida(io, roomId, socket.id);
     eliminarUsuario(socket.id);
     enviarEstadoLobby();
     broadcastRooms(io);

@@ -12,6 +12,7 @@ import {
 } from "../state/rooms.js";
 import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
+import { salirDeZona } from "./zonas.js";
 
 export const LOBBY = "lobby";
 
@@ -114,6 +115,8 @@ export function registerLobbyHandlers(io, socket) {
   });
 
   socket.on("lobby:leave-room", (_payload, cb) => {
+    const room = getRoomOfPlayer(socket.id);
+    salirDeZona(socket, room, room?.players.get(socket.id));
     const roomId = leaveRoom(socket.id);
     if (roomId) socket.leave(roomId);
     avisarSalida(io, roomId, socket.id);
