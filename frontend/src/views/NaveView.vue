@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
+import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 
 const elementosMapa = ref([])
@@ -11,6 +12,7 @@ onBeforeUnmount(detenerMovimiento)
 
 <template>
   <div class="vista-nave">
+    <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas @mapa-cargado="elementosMapa = $event" />
 
