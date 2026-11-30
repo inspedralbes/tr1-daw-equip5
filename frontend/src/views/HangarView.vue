@@ -124,8 +124,8 @@ function irANave({ roomId }) {
   router.push(`/nave/${roomId}`)
 }
 
-onMounted(() => socket.on('lobby:game-started', irANave))
-onUnmounted(() => socket.off('lobby:game-started', irANave))
+onMounted(() => socket.on('game:started', irANave))
+onUnmounted(() => socket.off('game:started', irANave))
 </script>
 
 <template>
