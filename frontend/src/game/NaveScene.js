@@ -71,7 +71,7 @@ export default class NaveScene extends Phaser.Scene {
     camara.startFollow(this.jugador.sprite, true, 0.1, 0.1) // sigue al jugador con suavidad
 
     // Siempre lo último: avisa a Vue de que ya puede mandar 'player:init'
-    bus.emit('scene:ready')
+    bus.emit('scene:ready', { x: inicio.x, y: inicio.y })
   }
 
   update(time, delta) {
