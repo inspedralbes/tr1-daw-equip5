@@ -11,6 +11,8 @@ const jugadorEnNave = new Map()
 
 export const MAX_ROOMS = 20
 export const MIN_PLAYERS = 2 // calen com a mínim 2 tripulants per poder enlairar
+export const MISSION_DURATION_MS = 10 * 60 * 1000 // duración de la misión (ajustable)
+export const INITIAL_OXYGEN = 100                 // oxígeno con el que empieza la nave
 
 function newRoom({ id, name, mapId, maxPlayers, permanent }) {
   const map = maps.get(mapId)
@@ -22,6 +24,8 @@ function newRoom({ id, name, mapId, maxPlayers, permanent }) {
     permanent,                 // true = sales per defecte (una per mapa), mai s'esborren
     capitanId: null,           // el posa el primer que hi entra (joinRoom)
     enMision: false,           // true des que el capità "enlaira"
+    endsAt: null,              // timestamp (ms) de fin de la misión; null hasta que despega
+    ship: null,                // estado de la nave durante la misión: { oxygen }
     players: new Map(),        // socket.id -> { id, name, color, ready }
     // structuredClone: cada sala té el SEU estat d'objectes, encara que comparteixin mapa
     objects: new Map(map.objects.map((o) => [o.id, structuredClone(o)]))
@@ -40,6 +44,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
 
 // ---------- consultes ----------
 export const getRoom = (id) => rooms.get(id)
+export const getRooms = () => rooms.values()
 export const getMap = (mapId) => maps.get(mapId)
 export const getRoomOfPlayer = (socketId) => rooms.get(jugadorEnNave.get(socketId))
 
@@ -97,6 +102,8 @@ export function leaveRoom(socketId) {
   if (room.players.size === 0) {
     room.capitanId = null
     room.enMision = false
+    room.endsAt = null
+    room.ship = null
     const map = maps.get(room.mapId)
     room.objects = new Map(map.objects.map((o) => [o.id, structuredClone(o)]))
     deleteRoomIfEmpty(roomId)   // las no permanentes se borran; las permanentes quedan como nuevas
@@ -121,13 +128,23 @@ export function startGame(socketId) {
   if (room.capitanId !== socketId) return { error: 'NOT_CAPTAIN' }
   if (room.enMision) return { error: 'ROOM_IN_MISSION' }
   if (room.players.size < MIN_PLAYERS) return { error: 'NOT_ENOUGH_PLAYERS' }
-  
+
   const todosListos = [...room.players.values()].every((j) => j.ready)
   if (!todosListos) return { error: 'NOT_EVERYONE_READY' }
 
   room.enMision = true
+  room.endsAt = Date.now() + MISSION_DURATION_MS
+  room.ship = { oxygen: INITIAL_OXYGEN }
   return { room }
 }
+
+// Payload de 'game:started' (doc/protocol.md §3.0)
+export const gameStartedPayload = (room) => ({
+  roomId: room.id,
+  endsAt: room.endsAt,
+  serverTime: Date.now(),
+  ship: { ...room.ship }
+})
 
 // ---------- crear / esborrar sales ----------
 // Retorna { room } o { error: <codi del protocol> }

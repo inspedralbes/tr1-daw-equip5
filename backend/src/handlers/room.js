@@ -31,7 +31,9 @@ export function registerRoomHandlers(io, socket) {
     yo.dir ??= "down";
     yo.anim ??= "idle";
 
-    const otros = [...room.players.values()].filter((j) => j.id !== socket.id);
+    const otros = [...room.players.values()].filter(
+      (j) => j.id !== socket.id && j.x !== undefined, // solo los que ya están en la nave
+    );
     cb({ ok: true, data: { self: yo, players: otros } });
 
     socket.to(room.id).emit("room:player-joined", { player: yo });

@@ -8,6 +8,7 @@ import {
   setReady,
   startGame,
   getRoomOfPlayer,
+  gameStartedPayload,
 } from "../state/rooms.js";
 import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
@@ -137,9 +138,7 @@ export function registerLobbyHandlers(io, socket) {
     if (result.error) return cb(fail(result.error));
 
     cb({ ok: true });
-    io.to(result.room.id).emit("lobby:game-started", {
-      roomId: result.room.id,
-    });
+    io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
     broadcastRooms(io);
   });
 }
