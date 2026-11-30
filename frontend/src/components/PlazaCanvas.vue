@@ -48,6 +48,11 @@ function alSalirJugador({ id }) {
   bus.emit('remote:left', { id })
 }
 
+// Servidor → Phaser: posiciones de los demás jugadores
+function alRecibirPosiciones({ positions }) {
+  bus.emit('remote:positions', positions)
+}
+
 onMounted(() => {
   if (game) return // nunca dos juegos a la vez
 
@@ -57,6 +62,7 @@ onMounted(() => {
 
   socket.on('room:player-joined', alEntrarJugador)
   socket.on('room:player-left', alSalirJugador)
+  socket.on('players:positions', alRecibirPosiciones)
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -94,6 +100,7 @@ onUnmounted(() => {
 
   socket.off('room:player-joined', alEntrarJugador)
   socket.off('room:player-left', alSalirJugador)
+  socket.off('players:positions', alRecibirPosiciones)
 
 })
 </script>
@@ -114,6 +121,7 @@ onUnmounted(() => {
   border-radius: 8px;
   overflow: hidden;
 }
+
 .lienzo-phaser :deep(canvas) {
   display: block;
 }

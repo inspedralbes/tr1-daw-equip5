@@ -3,6 +3,7 @@ import http from "http";
 import { Server } from "socket.io";
 import { registerLobbyHandlers, broadcastRooms } from "./handlers/lobby.js";
 import { registerRoomHandlers, avisarSalida } from "./handlers/room.js";
+import { registerMovimientoHandlers } from "./handlers/movimiento.js";
 
 import {
   setUsuario,
@@ -33,6 +34,7 @@ io.on("connection", (socket) => {
 
   registerLobbyHandlers(io, socket); // eventos lobby:list-rooms, lobby:create-room, lobby:join-room...
   registerRoomHandlers(io, socket);
+  registerMovimientoHandlers(socket);
 
   // El jugador dice quién es (nombre + color) al entrar en el hangar
   socket.on("user:hello", (datos) => {
