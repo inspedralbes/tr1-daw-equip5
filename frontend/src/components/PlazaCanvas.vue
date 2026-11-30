@@ -48,6 +48,17 @@ function alSalirJugador({ id }) {
   bus.emit('remote:left', { id })
 }
 
+// Servidor → Phaser: posiciones en lote (batch) del tick del servidor
+function alRecibirPosiciones(datos) {
+  const lista = Array.isArray(datos) ? datos : datos?.positions
+  if (Array.isArray(lista)) bus.emit('remote:positions', lista)
+}
+
+// Servidor → Phaser: corrección de posición cuando un movimiento no es válido
+function alCorregirPosicion(pos) {
+  bus.emit('player:correct', pos)
+}
+
 onMounted(() => {
   if (game) return // nunca dos juegos a la vez
 
@@ -57,6 +68,8 @@ onMounted(() => {
 
   socket.on('room:player-joined', alEntrarJugador)
   socket.on('room:player-left', alSalirJugador)
+  socket.on('server:positions', alRecibirPosiciones)
+  socket.on('player:correct', alCorregirPosicion)
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -94,7 +107,8 @@ onUnmounted(() => {
 
   socket.off('room:player-joined', alEntrarJugador)
   socket.off('room:player-left', alSalirJugador)
-
+  socket.off('server:positions', alRecibirPosiciones)
+  socket.off('player:correct', alCorregirPosicion)
 })
 </script>
 
