@@ -119,8 +119,9 @@ export function startGame(socketId) {
   const room = getRoomOfPlayer(socketId)
   if (!room) return { error: 'NOT_IN_ROOM' }
   if (room.capitanId !== socketId) return { error: 'NOT_CAPTAIN' }
+  if (room.enMision) return { error: 'ROOM_IN_MISSION' }
   if (room.players.size < MIN_PLAYERS) return { error: 'NOT_ENOUGH_PLAYERS' }
-
+  
   const todosListos = [...room.players.values()].every((j) => j.ready)
   if (!todosListos) return { error: 'NOT_EVERYONE_READY' }
 
