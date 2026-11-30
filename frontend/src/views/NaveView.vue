@@ -1,12 +1,40 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import PlazaCanvas from '@/components/PlazaCanvas.vue'
-import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
+import { ref, onMounted, onBeforeUnmount } from 'vue'   // ya lo tenías
+import { socket } from '@/services/socket'
+import { useUserStore } from '@/stores/user'
 
-const elementosMapa = ref([])
+const user = useUserStore()
+const zonaActual = ref('')
 
-onMounted(iniciarMovimiento)
-onBeforeUnmount(detenerMovimiento)
+function alEntrarZona({ zoneId, name, members }) {
+  user.setZone(zoneId)
+  zonaActual.value = name ?? zoneId
+  console.log('[zona] entro en', zoneId, 'ya había:', members)
+}
+function alSalirZona({ zoneId }) {
+  if (user.zoneId === zoneId) {
+    user.setZone(null)
+    zonaActual.value = ''
+  }
+}
+function alEntrarOtro({ zoneId, id }) { console.log('[zona]', id, 'entra en', zoneId) }
+function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zoneId) }
+
+onMounted(() => {
+  iniciarMovimiento()
+  socket.on('zone:entered', alEntrarZona)
+  socket.on('zone:left', alSalirZona)
+  socket.on('zone:member-joined', alEntrarOtro)
+  socket.on('zone:member-left', alSalirOtro)
+})
+
+onBeforeUnmount(() => {
+  detenerMovimiento()
+  socket.off('zone:entered', alEntrarZona)
+  socket.off('zone:left', alSalirZona)
+  socket.off('zone:member-joined', alEntrarOtro)
+  socket.off('zone:member-left', alSalirOtro)
+})
 </script>
 
 <template>
@@ -23,6 +51,7 @@ onBeforeUnmount(detenerMovimiento)
           border-radius: 10px;
         "
       >
+        <p><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
         <h3>Objetos del mapa</h3>
         <p v-if="elementosMapa.length === 0">Cargando el mapa…</p>
         <ul>
