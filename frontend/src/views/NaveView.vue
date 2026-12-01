@@ -2,7 +2,9 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
 import ZonaFeedback from '@/components/ZonaFeedback.vue'
+import VideoPanel from '@/components/VideoPanel.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
+import { iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
@@ -10,7 +12,6 @@ import { aplicarEstadoMediaLocal } from '@/services/webrtc'
 import CrewPanel from '@/components/CrewPanel.vue'
 
 const user = useUserStore()
-const elementosMapa = ref([])
 const zonaActual = ref('')
 
 const enIntercom = ref(0)
@@ -44,6 +45,7 @@ function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zone
 
 onMounted(() => {
   iniciarMovimiento()
+  iniciarWebRTC()
   socket.on('zone:entered', alEntrarZona)
   socket.on('intercom:state', alCambiarIntercom)
   socket.on('zone:left', alSalirZona)
@@ -53,6 +55,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   detenerMovimiento()
+  detenerWebRTC()
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('zone:member-joined', alEntrarOtro)
@@ -65,7 +68,7 @@ onBeforeUnmount(() => {
   <div class="vista-nave">
     <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
-      <PlazaCanvas @mapa-cargado="elementosMapa = $event" />
+      <PlazaCanvas />
       <CrewPanel />
       <aside
         style="
@@ -85,14 +88,7 @@ onBeforeUnmount(() => {
             {{ user.media.video ? 'Apagar cámara' : 'Activar cámara' }}
           </button>
         </div>
-        <h3>Objetos del mapa</h3>
-        <p v-if="elementosMapa.length === 0">Cargando el mapa…</p>
-        <ul>
-          <li v-for="(el, i) in elementosMapa" :key="i" style="margin-bottom: 8px">
-            <strong>[{{ el.tipo }}]</strong> {{ el.nombre }}
-            <span v-if="el.jugadores !== undefined"> &middot; Jugadores: {{ el.jugadores }}</span>
-          </li>
-        </ul>
+        <VideoPanel />
       </aside>
     </main>
   </div>
