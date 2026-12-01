@@ -7,6 +7,7 @@ import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal } from '@/services/webrtc'
+import CrewPanel from '@/components/CrewPanel.vue'
 
 const user = useUserStore()
 const elementosMapa = ref([])
@@ -58,8 +59,9 @@ onBeforeUnmount(() => {
     <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas @mapa-cargado="elementosMapa = $event" />
-
-      <aside style="
+      <CrewPanel />
+      <aside
+        style="
           min-width: 260px;
           background: #1e293b;
           color: white;

@@ -161,17 +161,21 @@ export function cerrarTodasLasLlamadas(notificar = true) {
 // --- Handlers de eventos de Socket.IO ---
 
 async function alEntrarEnZona(datos) {
-  const { zoneId, members, peers: listaPeers } = datos ?? {}
+  const { zoneId, groupId, members, peers: listaPeers } = datos ?? {}
+  const grupo = groupId ?? zoneId
   const objetivos = Array.isArray(members) ? members : Array.isArray(listaPeers) ? listaPeers : []
   const callStore = useCallStore()
 
   // Si cambiamos de zona, cerramos las conexiones de la zona anterior
-  if (callStore.groupId && callStore.groupId !== zoneId) {
+  if (callStore.groupId && callStore.groupId !== grupo) {
     cerrarTodasLasLlamadas(true)
   }
 
-  callStore.setGroup(zoneId ?? 'call')
+  callStore.setGroup(grupo ?? 'call')
   await asegurarStreamLocal(callStore)
+
+  // Si mientras esperábamos la cámara ya hemos cambiado de zona, no abrimos nada (#90)
+  if (callStore.groupId !== (grupo ?? 'call')) return
 
   // Quien acaba de entrar inicia la llamada (initiator: true) con cada miembro presente
   for (const id of objetivos) {
@@ -203,6 +207,8 @@ async function alRecibirOffer(datos) {
   if (!from || !oferta) return
 
   const callStore = useCallStore()
+  // Si no estamos en ninguna llamada, ignoramos ofertas viejas (#90)
+  if (!callStore.groupId) return
   await asegurarStreamLocal(callStore)
 
   const peer = crearPeer(from, false)
