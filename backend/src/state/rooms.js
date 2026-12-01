@@ -75,7 +75,8 @@ export function joinRoom(roomId, usuario) {
     id: usuario.id,
     name: usuario.name,
     color: usuario.color,
-    ready: false
+    ready: false,
+    media: { audio: true, video: true } // micro y cámara encendidos
   })
   jugadorEnNave.set(usuario.id, roomId)
 
@@ -83,6 +84,21 @@ export function joinRoom(roomId, usuario) {
   if (!room.capitanId) room.capitanId = usuario.id
 
   return { room }
+}
+
+// Actualiza el estado de micro/cámara del jugador.
+// Retorna { room, player, changed } o { error: <codi> }. `changed` és false si no canvia res.
+export function setMedia( socketId, datos) {
+  const room = getRoomOfPlayer(socketId)
+  const jugador = room?.players.get(socketId)
+  if (!jugador) return { error: 'NOT_IN_ROOM' }
+  if (typeof datos?.audio !== 'boolean' || typeof datos?.video !== 'boolean') {
+    return { error: 'INVALID_PAYLOAD' }
+  }
+
+  const changed = jugador.media.audio !== datos.audio || jugador.media.video !== datos.video
+  jugador.media = { audio: datos.audio, video: datos.video }
+  return { room, player: jugador, changed }
 }
 
 // Treu el jugador de la seva nau actual (si n'hi ha una). Retorna el roomId
