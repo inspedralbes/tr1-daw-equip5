@@ -10,7 +10,7 @@ import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
-
+import AlarmPanel from '@/components/AlarmPanel.vue'
 const user = useUserStore()
 const zonaActual = ref('')
 
@@ -70,6 +70,9 @@ onBeforeUnmount(() => {
       <ZonaFeedback />
       <MissionHud />
     </div>
+
+    <AlarmPanel />
+
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
