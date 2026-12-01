@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
 import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import CrewPanel from '@/components/CrewPanel.vue'
+import MissionHud from '@/components/MissionHud.vue'
 import VideoPanel from '@/components/VideoPanel.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
@@ -65,7 +66,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vista-nave">
-    <ZonaFeedback />
+    <div class="barra-superior-hud">
+      <ZonaFeedback />
+      <MissionHud />
+    </div>
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
@@ -98,4 +102,20 @@ onBeforeUnmount(() => {
   width: 100vw;
   margin-left: calc(50% - 50vw);
 }
+
+.barra-superior-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px 0;
+}
+
+
+.barra-superior-hud :deep(.hud-zona) {
+  margin: 0;
+  flex: 1;
+}
+
 </style>
