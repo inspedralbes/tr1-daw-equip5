@@ -10,8 +10,11 @@ import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
+import IntroVideo from '@/components/IntroVideo.vue'
+import { useGameStore } from '@/stores/game'
 
 const user = useUserStore()
+const game = useGameStore()
 const zonaActual = ref('')
 
 const enIntercom = ref(0)
@@ -66,6 +69,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vista-nave">
+    <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
     <div class="barra-superior-hud">
       <ZonaFeedback />
       <MissionHud />

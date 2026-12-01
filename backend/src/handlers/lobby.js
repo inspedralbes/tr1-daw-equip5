@@ -140,6 +140,7 @@ export function registerLobbyHandlers(io, socket) {
 
     cb({ ok: true });
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
+    io.to(result.room.id).emit("intro:skip-progress", { count: 0, total: result.room.players.size });
     startRoomLoop(io, result.room, () => {
       broadcastRooms(io);
     });
