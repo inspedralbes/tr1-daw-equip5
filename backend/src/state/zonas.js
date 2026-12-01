@@ -13,3 +13,6 @@ export function zonaEn(mapa, x, y) {
 }
 
 export const canalDeZona = (roomId, zoneId) => `zone:${roomId}:${zoneId}`;
+
+export const grupoDeZona = (zona) =>
+  zona.type === "intercom" ? "intercom" : zona.id;

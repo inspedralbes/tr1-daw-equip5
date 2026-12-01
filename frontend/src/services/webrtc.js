@@ -161,16 +161,17 @@ export function cerrarTodasLasLlamadas(notificar = true) {
 // --- Handlers de eventos de Socket.IO ---
 
 async function alEntrarEnZona(datos) {
-  const { zoneId, members, peers: listaPeers } = datos ?? {}
+  const { zoneId, groupId, members, peers: listaPeers } = datos ?? {}
+  const grupo = groupId ?? zoneId
   const objetivos = Array.isArray(members) ? members : Array.isArray(listaPeers) ? listaPeers : []
   const callStore = useCallStore()
 
   // Si cambiamos de zona, cerramos las conexiones de la zona anterior
-  if (callStore.groupId && callStore.groupId !== zoneId) {
+  if (callStore.groupId && callStore.groupId !== grupo) {
     cerrarTodasLasLlamadas(true)
   }
 
-  callStore.setGroup(zoneId ?? 'call')
+  callStore.setGroup(grupo ?? 'call')
   await asegurarStreamLocal(callStore)
 
   // Quien acaba de entrar inicia la llamada (initiator: true) con cada miembro presente
