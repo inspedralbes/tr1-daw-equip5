@@ -10,6 +10,7 @@ import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal } from '@/services/webrtc'
 import CrewPanel from '@/components/CrewPanel.vue'
+import MissionHud from '@/components/MissionHud.vue'
 
 const user = useUserStore()
 const zonaActual = ref('')
@@ -66,7 +67,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vista-nave">
-    <ZonaFeedback />
+    <div class="barra-superior-hud">
+      <ZonaFeedback />
+      <MissionHud />
+    </div>
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
@@ -99,4 +103,20 @@ onBeforeUnmount(() => {
   width: 100vw;
   margin-left: calc(50% - 50vw);
 }
+
+.barra-superior-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px 0;
+}
+
+
+.barra-superior-hud :deep(.hud-zona) {
+  margin: 0;
+  flex: 1;
+}
+
 </style>
