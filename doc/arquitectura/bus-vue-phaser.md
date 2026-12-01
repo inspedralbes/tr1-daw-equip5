@@ -50,6 +50,7 @@ Para el bus usamos la librería **mitt** (`npm install mitt`), que es muy peque�
 | `player:freeze` | `true` / `false` | Se abre o se cierra un panel (el avatar no se puede mover) |
 | `failure:alarm` | `{ roomZone }` | Hay una avería: la sala se pone roja |
 | `failure:cleared` | `{ roomZone }` | La avería está reparada: la sala vuelve a la normalidad |
+| `intercom:state` | `{ members: string[] }` | Cambia quién está en el intercom. Si `members` no está vacío, los dos botones de intercom parpadean en verde (`NaveScene.pintarIntercom`); si está vacío, se apagan (#91) |
 
 > El HUD, el panel de vídeo y el de tripulación **no** pasan por el bus: son componentes de Vue que leen de Pinia.
 
@@ -369,5 +370,6 @@ Eso emite unos 60 mensajes por segundo. En las herramientas del navegador, pesta
 |---|---|---|
 | v1 | 24/11/2026 | Primera versión |
 | v2 | 27/11/2026 | Añadido `anim` a `player:moved` y `remote:positions`. El envío de `client:move` pasa a `services/movimiento.js`, con límite de 10 por segundo. Añadidos los mensajes con el servidor y el ejemplo de movimiento |
+| v3 | 01/12/2026 | Añadido `intercom:state` (Vue → Phaser): `PlazaCanvas.vue` lo reenvía desde el socket y `NaveScene` hace parpadear los intercoms (#91) |
 
 Si añadís un mensaje nuevo, apuntadlo primero en este documento.

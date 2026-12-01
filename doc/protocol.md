@@ -179,6 +179,7 @@ Pont                      Comunicacions
 | `zone:left` | S→C | `{ zoneId }` | Al jugador que surt | S2 |
 | `zone:member-joined` | S→C | `{ zoneId, groupId, id }` | Als que ja hi eren al grup; `zoneId` = punt on ha entrat | S2 |
 | `zone:member-left` | S→C | `{ zoneId, id }` | Als que es queden al grup | S2 |
+| `intercom:state` | S→C | `{ members: string[] }` | A **tota la nau** cada cop que algú entra o surt d'un intercom (també si es desconnecta), i al jugador que fa `room:enter` (estat actual). `members` = ids dels que són a qualsevol intercom; `[]` = intercom apagat (#91) | S2 |
 | `proximity:update` | S→C | `{ near: { id: string, distance: number }[] }` | Només quan canvia el conjunt de jugadors a prop (radi `PROXIMITY_RADIUS`, p. ex. 96 px) | S3 |
  
 #### Sales i intercomunicadors (Alerta Roja)
@@ -397,6 +398,7 @@ Quan un jugador passa d'un grup a un altre (sala → intercom, intercom → sala
 | Versió | Data | Canvis |
 |---|---|---|
 | v1 | 2026-11-24 | Primera versió (kick-off) |
+| v3.2 | 2026-12-01 | Nou `intercom:state` (§3.3) per mostrar a tota la nau si l'intercom està actiu (#91) |
 | v3.1 | 2026-12-01 | Zona distribuïda dels intercoms amb `groupId` (#89). Prioritat intercom > sala > proximitat i regles de canvi net de trucada (§4.1, §4.2, §4.5; #90) |
 | v3 | 2026-12-01 | `room:enter` documentat amb *ack* (com al codi) i eliminat `room:state`. Tick de `players:positions` tal com és. Sales i intercomunicadors del mapa (§3.3) i proposta de `call:started`/`call:ended` |
 | v2 | 2026-11-27 | Noms unificats amb el bus i la documentació d'UX. Afegits `user:hello` i el lobby real (§3.0), `room:enter`/`room:state` en lloc de `room:join`, `players:positions` en lloc de `player:moved`, límit de moviment a 10 Hz, partida d'Alerta Roja (§3.7) i nous codis d'error |

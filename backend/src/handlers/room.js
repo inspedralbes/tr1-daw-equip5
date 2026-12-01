@@ -1,5 +1,6 @@
 import { getRoomOfPlayer } from "../state/rooms.js";
 import { actualizarZona } from "./zonas.js";
+import { buildShipStatePayload } from "../state/gameLoop.js";
 
 export function avisarSalida(io, roomId, socketId) {
   if (!roomId) return;
@@ -32,9 +33,17 @@ export function registerRoomHandlers(io, socket) {
     yo.anim ??= "idle";
 
     const otros = [...room.players.values()].filter(
-      (j) => j.id !== socket.id && j.x !== undefined, // solo los que ya están en la nave
+      (j) => j.id !== socket.id && j.x !== undefined,
     );
-    cb({ ok: true, data: { self: yo, players: otros } });
+
+    cb({
+      ok: true,
+      data: {
+        self: yo,
+        players: otros,
+        shipState: room.mission ? buildShipStatePayload(room) : null,
+      },
+    });
 
     socket.to(room.id).emit("room:player-joined", { player: yo });
     actualizarZona(socket, room, yo);
