@@ -34,7 +34,16 @@ export function recalcularProximidad(room, ahora = Date.now()) {
   if (ahora - (ultimoRecalculo.get(room.id) ?? 0) < INTERVALO_RECALCULO_MS) return
   ultimoRecalculo.set(room.id, ahora)
 
-  const jugadores = [...room.players.values()].filter((j) => typeof j.x === 'number')
+  // Quien está en una zona (sala o intercom) no usa llamada de proximidad (#90)
+  for (const j of room.players.values()) {
+    if (j.groupId && getCallOfUser(j.id)?.type === 'proximity') {
+      leaveCall(j.id)
+      j.callId = null
+    }
+  }
+
+  // La proximidad solo cuenta en los pasillos (jugadores sin zona)
+  const jugadores = [...room.players.values()].filter((j) => typeof j.x === 'number' && !j.groupId)
   const porId = new Map(jugadores.map((j) => [j.id, j]))
   const rep = new Map(jugadores.map((j) => [j.id, j.id]))
   const raiz = (id) => (rep.get(id) === id ? id : (rep.set(id, raiz(rep.get(id))), rep.get(id)))

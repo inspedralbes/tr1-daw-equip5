@@ -256,7 +256,8 @@ Socket.IO només **transporta** la senyalització; el vídeo i l'àudio viatgen 
 ### 4.1 Topologia i grups de trucada
  
 - **Malla (*mesh*)**: cada membre del grup té una `RTCPeerConnection` amb tots els altres. Màxim **`maxCallSize` = 6** persones per grup (si no, `CALL_FULL`).
-- **Grup de trucada** = els membres d'un mateix `groupId` (una sala, o tots els intercoms junts; veure §3.3). (En S3, opcionalment, també un grup per proximitat.)
+- **Grup de trucada** = els membres d'un mateix `groupId` (una sala, o tots els intercoms junts; veure §3.3). Als **passadissos** (jugadors sense `groupId`), el servidor agrupa per **proximitat** els que són a menys de `RADIO_PROXIMIDAD` = 80 px i els assigna un `callId` comú (`backend/src/state/llamadas.js`, recalculat com a molt cada 300 ms).
+- **Prioritat (#90)**: **intercom > sala > proximitat**. Qui és en una zona fa servir el `groupId` de la zona i surt de qualsevol trucada de proximitat; la proximitat només compta als passadissos.
 - **Qui inicia?** Per evitar *glare* (dues ofertes creuades), **sempre ofereix qui acaba d'entrar** al grup: en rebre `zone:entered` amb `members`, crea una oferta per a cada `id` de `members`. Els que ja hi eren només esperen `rtc:offer`.
 ### 4.2 Esdeveniments
  
@@ -271,7 +272,7 @@ Socket.IO només **transporta** la senyalització; el vídeo i l'àudio viatgen 
 **El servidor només fa de repetidor**, però abans de reenviar comprova que:
  
 1. L'emissor i el destinatari són a la mateixa sala.
-2. Tots dos són al mateix grup de trucada (mateix `groupId`).
+2. Tots dos són al mateix grup de trucada. El grup de cada jugador és `groupId ?? callId` (primer la zona, després la proximitat); si algun dels dos en té, han de coincidir.
 
 Si no, respon `rtc:error` amb `PEER_NOT_ALLOWED` i no reenvia res. El servidor **no inspecciona ni emmagatzema** l'SDP.
  
@@ -316,6 +317,16 @@ Un client tanca la `RTCPeerConnection` amb un peer (i elimina el seu `<video>`) 
 - rep `rtc:hangup` d'aquell peer;
 - `connectionState` passa a `failed` o `closed`.
 Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers abans de tancar.
+
+#### Canvi net de trucada (#90)
+
+Quan un jugador passa d'un grup a un altre (sala → intercom, intercom → sala, sala → passadís...):
+
+1. El servidor emet sempre **primer** `zone:left` (o `zone:member-left` als que es queden) i **després** `zone:entered`. Mai hi ha un jugador a dos grups alhora.
+2. El client, en rebre `zone:left` o un `zone:entered` d'un altre grup, **tanca totes les connexions antigues** (`rtc:hangup` a cada peer) abans d'obrir les noves.
+3. Si arriben dos canvis seguits mentre el client espera la càmera, només s'obren les connexions del **darrer** grup (es comprova `groupId` després de l'`await`).
+4. El client **ignora** les `rtc:offer` que arriben quan ja no és a cap grup, i el servidor rebutja (`PEER_NOT_ALLOWED`) la senyalització entre jugadors de grups diferents. Així no queden connexions «fantasma» del grup anterior.
+5. En entrar en una zona, el servidor treu el jugador de la seva trucada de proximitat (`callId = null`).
  
 ---
  
@@ -386,5 +397,6 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 | Versió | Data | Canvis |
 |---|---|---|
 | v1 | 2026-11-24 | Primera versió (kick-off) |
+| v3.1 | 2026-12-01 | Zona distribuïda dels intercoms amb `groupId` (#89). Prioritat intercom > sala > proximitat i regles de canvi net de trucada (§4.1, §4.2, §4.5; #90) |
 | v3 | 2026-12-01 | `room:enter` documentat amb *ack* (com al codi) i eliminat `room:state`. Tick de `players:positions` tal com és. Sales i intercomunicadors del mapa (§3.3) i proposta de `call:started`/`call:ended` |
 | v2 | 2026-11-27 | Noms unificats amb el bus i la documentació d'UX. Afegits `user:hello` i el lobby real (§3.0), `room:enter`/`room:state` en lloc de `room:join`, `players:positions` en lloc de `player:moved`, límit de moviment a 10 Hz, partida d'Alerta Roja (§3.7) i nous codis d'error |

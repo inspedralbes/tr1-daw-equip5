@@ -174,6 +174,9 @@ async function alEntrarEnZona(datos) {
   callStore.setGroup(grupo ?? 'call')
   await asegurarStreamLocal(callStore)
 
+  // Si mientras esperábamos la cámara ya hemos cambiado de zona, no abrimos nada (#90)
+  if (callStore.groupId !== (grupo ?? 'call')) return
+
   // Quien acaba de entrar inicia la llamada (initiator: true) con cada miembro presente
   for (const id of objetivos) {
     if (id && id !== socket.id) {
@@ -204,6 +207,8 @@ async function alRecibirOffer(datos) {
   if (!from || !oferta) return
 
   const callStore = useCallStore()
+  // Si no estamos en ninguna llamada, ignoramos ofertas viejas (#90)
+  if (!callStore.groupId) return
   await asegurarStreamLocal(callStore)
 
   const peer = crearPeer(from, false)

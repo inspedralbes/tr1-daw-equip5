@@ -5,10 +5,13 @@ import NaveScene from '@/game/NaveScene'
 import { bus } from '@/game/bus'
 import { useUserStore } from '@/stores/user'
 import { socket } from '@/services/socket'
+import { usePlayersStore } from '@/stores/players'
+import { enviarMedia } from '@/services/media'
 
 const emit = defineEmits(['ready', 'mapaCargado'])
 
 const user = useUserStore()
+const players = usePlayersStore()
 const contenedor = ref(null)
 
 // IMPORTANTE: variables normales, NO ref() ni reactive().
@@ -33,18 +36,27 @@ function alEscenaLista(posicion) {
       console.warn('No se ha podido entrar en la nave', err || res?.error)
       return
     }
+    players.setAll(res.data.players, user.id)
     // Los que ya estaban en la nave: Phaser crea sus astronautas
     bus.emit('game:init', { myId: user.id, users: res.data.players })
+    enviarMedia(user.media.audio, user.media.video)
   })
 }
 
 // Servidor → Phaser: alguien ha llegado a la nave
 function alEntrarJugador({ player }) {
+  players.add(player)
   bus.emit('remote:joined', player)
+}
+
+// Servidor → store: alguien ha cambiado su micro o su cámara
+function alCambiarMedia({ id, audio, video }) {
+  players.update({ id, media: { audio, video } })
 }
 
 // Servidor → Phaser: alguien se ha ido de la nave
 function alSalirJugador({ id }) {
+  players.remove(id)
   bus.emit('remote:left', { id })
 }
 
@@ -70,6 +82,7 @@ onMounted(() => {
   socket.on('room:player-left', alSalirJugador)
   socket.on('players:positions', alRecibirPosiciones)
   socket.on('player:correct', alCorregirPosicion)
+  socket.on('media:state-changed', alCambiarMedia)
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -109,6 +122,8 @@ onUnmounted(() => {
   socket.off('room:player-left', alSalirJugador)
   socket.off('players:positions', alRecibirPosiciones)
   socket.off('player:correct', alCorregirPosicion)
+  socket.off('media:state-changed', alCambiarMedia)
+  players.reset()
 })
 </script>
 

@@ -19,6 +19,8 @@ import { salirDeZona } from "./handlers/zonas.js";
 import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
 import { leaveCall } from "./state/llamadas.js";
 
+import { registerMediaHandlers } from "./handlers/media.js";
+
 const app = express();
 const server = http.createServer(app); // HTTP server shared by Express and Socket.IO
 const io = new Server(server);
@@ -41,6 +43,7 @@ io.on("connection", (socket) => {
   registerLobbyHandlers(io, socket); // eventos lobby:list-rooms, lobby:create-room, lobby:join-room...
   registerRoomHandlers(io, socket);
   registerMovimientoHandlers(socket);
+  registerMediaHandlers(socket);
   registerRtcHandlers(io, socket);
 
   // El jugador dice quién es (nombre + color) al entrar en el hangar
