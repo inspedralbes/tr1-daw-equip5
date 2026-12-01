@@ -1,5 +1,5 @@
 import { getRoomOfPlayer } from "../state/rooms.js";
-import { actualizarZona } from "./zonas.js";
+import { actualizarZona, miembrosIntercom } from "./zonas.js";
 
 export function avisarSalida(io, roomId, socketId) {
   if (!roomId) return;
@@ -38,5 +38,6 @@ export function registerRoomHandlers(io, socket) {
 
     socket.to(room.id).emit("room:player-joined", { player: yo });
     actualizarZona(socket, room, yo);
+    socket.emit("intercom:state", { members: miembrosIntercom(room) }); // estado actual (#91)
   });
 }

@@ -13,11 +13,12 @@ import {
 import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
+import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
 
 export const LOBBY = "lobby";
 
-const CREATE_COOLDOWN_MS = 5000; // mínim entre dues creacions del mateix jugador
-const EMPTY_ROOM_TTL_MS = 60_000; // una sala nova que ningú ocupa s'esborra al cap d'1 minut
+const CREATE_COOLDOWN_MS = 5000; 
+const EMPTY_ROOM_TTL_MS = 60_000; 
 
 const MESSAGES = {
   INVALID_PAYLOAD: "Dades de sala no vàlides",
@@ -73,7 +74,6 @@ export function registerLobbyHandlers(io, socket) {
     const usuario = getUsuario(socket.id);
     if (!usuario) return cb(fail("INVALID_PAYLOAD")); // no hauria de passar: cal fer user:hello abans
 
-    // NUEVO: si ya está en una nave, no se crea nada
     if (getRoomOfPlayer(socket.id)) return cb(fail("ALREADY_IN_ROOM"));
 
     const result = createRoom({ name, mapId, maxPlayers });
@@ -81,7 +81,6 @@ export function registerLobbyHandlers(io, socket) {
 
     const { room } = result;
 
-    // NUEVO: se comprueba el resultado; si falla, se deshace la sala creada
     const joined = joinRoom(room.id, usuario);
     if (joined.error) {
       deleteRoomIfEmpty(room.id);
@@ -118,6 +117,9 @@ export function registerLobbyHandlers(io, socket) {
     const room = getRoomOfPlayer(socket.id);
     salirDeZona(socket, room, room?.players.get(socket.id));
     const roomId = leaveRoom(socket.id);
+    if (!room || room.players.size === 0) {
+      stopRoomLoop(roomId);
+    }
     if (roomId) socket.leave(roomId);
     avisarSalida(io, roomId, socket.id);
 
@@ -125,7 +127,6 @@ export function registerLobbyHandlers(io, socket) {
     broadcastRooms(io);
   });
 
-  // Marcar-se llest / no llest: no cal ack, és només un toggle
   socket.on("lobby:ready", (payload) => {
     setReady(socket.id, payload?.ready);
     broadcastRooms(io);
@@ -139,6 +140,9 @@ export function registerLobbyHandlers(io, socket) {
 
     cb({ ok: true });
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
+    startRoomLoop(io, result.room, () => {
+      broadcastRooms(io);
+    });
     broadcastRooms(io);
   });
 }

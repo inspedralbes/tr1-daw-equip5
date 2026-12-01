@@ -33,9 +33,9 @@ function etiquetaZona(zoneId) {
 function resolverEstado(p) {
   const enLlamada =
     callStore.activePeers?.includes?.(p.id) ||
-    callStore.remoteStreams?.[p.id] ||
-    p.enLlamada ||
-    p.inCall
+    Boolean(callStore.remoteStreams?.[p.id]) ||
+    Boolean(p.enLlamada) ||
+    Boolean(p.inCall)
 
   if (enLlamada) {
     return { clave: 'llamada', texto: 'En llamada', clase: 'estado-ocupado' }
@@ -50,11 +50,12 @@ function resolverEstado(p) {
 }
 
 const tripulacion = computed(() => {
-  const propios = user.id
+  const selfId = user.id || socket.id
+  const propios = selfId
     ? [
         {
-          id: user.id,
-          nombre: user.nombre || user.name || 'Tú',
+          id: selfId,
+          nombre: user.nombre || user.name || user.username || 'Tú',
           zoneId: user.zoneId ?? null,
           color: user.color || '#34d399',
           esPropio: true,
@@ -63,14 +64,16 @@ const tripulacion = computed(() => {
       ]
     : []
 
-  const companeros = players.list.map((p) => ({
-    id: p.id,
-    nombre: p.nombre || p.name || `Tripulante ${String(p.id).slice(0, 4)}`,
-    zoneId: p.zoneId ?? null,
-    color: p.color || '#94a3b8',
-    esPropio: false,
-    estado: resolverEstado(p),
-  }))
+  const companeros = players.list
+    .filter((p) => p.id !== selfId)
+    .map((p) => ({
+      id: p.id,
+      nombre: p.nombre || p.name || p.username || `Tripulante ${String(p.id).slice(0, 4)}`,
+      zoneId: p.zoneId ?? null,
+      color: p.color || '#94a3b8',
+      esPropio: false,
+      estado: resolverEstado(p),
+    }))
 
   return [...propios, ...companeros]
 })
@@ -88,16 +91,39 @@ const tripulacionFiltrada = computed(() => {
   })
 })
 
-const totalDisponibles = computed(
-  () => players.list.filter((p) => resolverEstado(p).clave === 'disponible').length
-)
+const totalDisponibles = computed(() => {
+  const selfId = user.id || socket.id
+  return players.list.filter(
+    (p) => p.id !== selfId && resolverEstado(p).clave === 'disponible'
+  ).length
+})
+
+function alUnirseJugador(payload) {
+  const jugador = payload?.player
+  const selfId = user.id || socket.id
+  if (jugador?.id && jugador.id !== selfId) {
+    players.add(jugador)
+  }
+}
+
+function alSalirJugador(payload) {
+  if (payload?.id) {
+    players.remove(payload.id)
+  }
+}
 
 function alEntrarOtro({ zoneId, id }) {
-  players.setZone(id, zoneId)
+  const selfId = user.id || socket.id
+  if (id && id !== selfId) {
+    players.setZone(id, zoneId)
+  }
 }
 
 function alSalirOtro({ id }) {
-  players.setZone(id, null)
+  const selfId = user.id || socket.id
+  if (id && id !== selfId) {
+    players.setZone(id, null)
+  }
 }
 
 function pedirAyuda(miembro) {
@@ -114,12 +140,16 @@ function pedirAyuda(miembro) {
 }
 
 onMounted(() => {
+  socket.on('room:player-joined', alUnirseJugador)
+  socket.on('room:player-left', alSalirJugador)
   socket.on('zone:member-joined', alEntrarOtro)
   socket.on('zone:member-left', alSalirOtro)
 })
 
 onUnmounted(() => {
   clearTimeout(timerAviso)
+  socket.off('room:player-joined', alUnirseJugador)
+  socket.off('room:player-left', alSalirJugador)
   socket.off('zone:member-joined', alEntrarOtro)
   socket.off('zone:member-left', alSalirOtro)
 })
@@ -129,7 +159,6 @@ onUnmounted(() => {
   <section class="panel-tripulacion" aria-label="Panel de tripulación">
     <div class="panel-cabecera">
       <div class="cabecera-titulo">
-        <!-- Lucide: users -->
         <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
@@ -143,7 +172,6 @@ onUnmounted(() => {
 
     <div class="panel-controles">
       <div class="campo-busqueda">
-        <!-- Lucide: search -->
         <svg class="icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
@@ -186,7 +214,6 @@ onUnmounted(() => {
           </div>
 
           <div class="ubicacion" :class="{ 'en-sala': m.zoneId }">
-            <!-- Lucide: map-pin -->
             <svg class="icono-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
               <circle cx="12" cy="10" r="3" />
@@ -204,7 +231,6 @@ onUnmounted(() => {
           :title="avisoEnviadoA === m.id ? 'Aviso enviado' : 'Pedir ayuda'"
           @click="pedirAyuda(m)"
         >
-          <!-- Lucide: check / radio -->
           <svg
             v-if="avisoEnviadoA === m.id"
             class="icono-sm"
@@ -249,6 +275,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding-bottom: 10px;
   border-bottom: 1px solid #334155;
   margin-bottom: 10px;
@@ -258,13 +285,15 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .cabecera-titulo h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: #f8fafc;
+  white-space: nowrap;
 }
 
 .contador-libres {
@@ -275,6 +304,8 @@ onUnmounted(() => {
   border: 1px solid rgba(52, 211, 153, 0.35);
   border-radius: 999px;
   padding: 2px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .panel-controles {
@@ -472,11 +503,13 @@ onUnmounted(() => {
   width: 16px;
   height: 16px;
   color: #34d399;
+  flex-shrink: 0;
 }
 
 .icono-sm {
   width: 14px;
   height: 14px;
+  flex-shrink: 0;
 }
 
 .icono-xs {
