@@ -6,8 +6,7 @@ import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
-import { aplicarEstadoMediaLocal } from '@/services/webrtc'
-import CrewPanel from '@/components/CrewPanel.vue'
+import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
 
 const user = useUserStore()
 const elementosMapa = ref([])
@@ -39,6 +38,7 @@ function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zone
 
 onMounted(() => {
   iniciarMovimiento()
+  iniciarWebRTC()
   socket.on('zone:entered', alEntrarZona)
   socket.on('zone:left', alSalirZona)
   socket.on('zone:member-joined', alEntrarOtro)
@@ -47,6 +47,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   detenerMovimiento()
+  detenerWebRTC()
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('zone:member-joined', alEntrarOtro)
@@ -59,9 +60,8 @@ onBeforeUnmount(() => {
     <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas @mapa-cargado="elementosMapa = $event" />
-      <CrewPanel />
-      <aside
-        style="
+
+      <aside style="
           min-width: 260px;
           background: #1e293b;
           color: white;
