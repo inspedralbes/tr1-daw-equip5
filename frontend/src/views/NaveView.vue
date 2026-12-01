@@ -10,8 +10,11 @@ import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal } from '@/services/webrtc'
 import CrewPanel from '@/components/CrewPanel.vue'
+import IntroVideo from '@/components/IntroVideo.vue'
+import { useGameStore } from '@/stores/game'
 
 const user = useUserStore()
+const game = useGameStore()
 const zonaActual = ref('')
 
 function alEntrarZona({ zoneId, name, members }) {
@@ -59,6 +62,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vista-nave">
+    <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
     <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />

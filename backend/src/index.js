@@ -8,6 +8,7 @@ import {
   iniciarTickPosiciones,
 } from "./handlers/movimiento.js";
 import { registerRtcHandlers } from "./handlers/rtc.js";
+import { registerIntroHandlers } from "./handlers/intro.js";
 
 import {
   setUsuario,
@@ -45,6 +46,7 @@ io.on("connection", (socket) => {
   registerMovimientoHandlers(socket);
   registerMediaHandlers(socket);
   registerRtcHandlers(io, socket);
+  registerIntroHandlers(io, socket);
 
   // El jugador dice quién es (nombre + color) al entrar en el hangar
   socket.on("user:hello", (datos) => {
@@ -65,6 +67,13 @@ io.on("connection", (socket) => {
     leaveCall(socket.id);
     const roomId = leaveRoom(socket.id);
     avisarSalida(io, roomId, socket.id);
+    // Si se va durante la introducción, el resto puede quedarse esperando su voto: recalculamos
+    if (room && room.enMision && room.players.size > 0) {
+      io.to(room.id).emit("intro:skip-progress", {
+        count: room.introSkips.size,
+        total: room.players.size,
+      });
+    }
     eliminarUsuario(socket.id);
     enviarEstadoLobby();
     broadcastRooms(io);

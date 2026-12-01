@@ -28,7 +28,8 @@ function newRoom({ id, name, mapId, maxPlayers, permanent }) {
     ship: null,                // estado de la nave durante la misión: { oxygen }
     players: new Map(),        // socket.id -> { id, name, color, ready }
     // structuredClone: cada sala té el SEU estat d'objectes, encara que comparteixin mapa
-    objects: new Map(map.objects.map((o) => [o.id, structuredClone(o)]))
+    objects: new Map(map.objects.map((o) => [o.id, structuredClone(o)])),
+    introSkips: new Set()      // socket.ids que han votado saltar el vídeo de introducción
   }
 }
 
@@ -101,6 +102,17 @@ export function setMedia( socketId, datos) {
   return { room, player: jugador, changed }
 }
 
+// Registra el vot de saltar el vídeo d'introducció. Retorna { room, count, total }
+// o { error: <codi> }. `count` ja inclou aquest vot.
+export function votarSaltarIntro(socketId) {
+  const room = getRoomOfPlayer(socketId)
+  if (!room) return { error: 'NOT_IN_ROOM' }
+  if (!room.enMision) return { error: 'ROOM_NOT_IN_MISSION' }
+
+  room.introSkips.add(socketId)
+  return { room, count: room.introSkips.size, total: room.players.size }
+}
+
 // Treu el jugador de la seva nau actual (si n'hi ha una). Retorna el roomId
 // del que ha sortit, o null si no estava enlloc.
 export function leaveRoom(socketId) {
@@ -114,6 +126,7 @@ export function leaveRoom(socketId) {
 
   const eraCapitan = room.capitanId === socketId
   room.players.delete(socketId)
+  room.introSkips.delete(socketId)
 
   if (room.players.size === 0) {
     room.capitanId = null
@@ -151,6 +164,7 @@ export function startGame(socketId) {
   room.enMision = true
   room.endsAt = Date.now() + MISSION_DURATION_MS
   room.ship = { oxygen: INITIAL_OXYGEN }
+  room.introSkips = new Set()
   return { room }
 }
 
