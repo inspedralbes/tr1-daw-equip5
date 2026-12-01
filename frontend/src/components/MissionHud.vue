@@ -2,10 +2,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { socket } from '@/services/socket'
 
-const tiempoRestante = ref(300) // segundos
-const oxigeno = ref(100) // porcentaje 0 - 100
-const averiasActivas = ref(0)
-const estadoMision = ref('playing') // 'playing' | 'won' | 'lost'
+const tiempoRestante = ref(300)
+const oxigeno = ref(100)
+const averias = ref([])
+const estadoMision = ref('playing')
 
 const tiempoFormateado = computed(() => {
   const total = Math.max(0, Math.floor(tiempoRestante.value))
@@ -26,7 +26,7 @@ const nivelTiempo = computed(() => {
   return 'normal'
 })
 
-function alRecibirTick(datos) {
+function alRecibirShipState(datos) {
   if (!datos) return
   if (typeof datos.timeRemaining === 'number') {
     tiempoRestante.value = datos.timeRemaining
@@ -34,8 +34,8 @@ function alRecibirTick(datos) {
   if (typeof datos.oxygen === 'number') {
     oxigeno.value = Math.max(0, Math.min(100, datos.oxygen))
   }
-  if (typeof datos.averiasActivas === 'number') {
-    averiasActivas.value = datos.averiasActivas
+  if (Array.isArray(datos.averias)) {
+    averias.value = datos.averias
   }
   if (datos.status) {
     estadoMision.value = datos.status
@@ -43,13 +43,12 @@ function alRecibirTick(datos) {
 }
 
 function alIniciarPartida(datos) {
-  const m = datos?.mission
-  if (m) {
-    alRecibirTick(m)
+  if (datos?.shipState) {
+    alRecibirShipState(datos.shipState)
   } else {
     tiempoRestante.value = 300
     oxigeno.value = 100
-    averiasActivas.value = 0
+    averias.value = []
     estadoMision.value = 'playing'
   }
 }
@@ -61,13 +60,13 @@ function alTerminarPartida(datos) {
 }
 
 onMounted(() => {
-  socket.on('game:tick', alRecibirTick)
+  socket.on('server:shipState', alRecibirShipState)
   socket.on('game:started', alIniciarPartida)
   socket.on('game:ended', alTerminarPartida)
 })
 
 onUnmounted(() => {
-  socket.off('game:tick', alRecibirTick)
+  socket.off('server:shipState', alRecibirShipState)
   socket.off('game:started', alIniciarPartida)
   socket.off('game:ended', alTerminarPartida)
 })
@@ -87,8 +86,8 @@ onUnmounted(() => {
         </span>
 
         <div class="metrica-valores">
-          <span v-if="averiasActivas > 0" class="badge-averia" title="Fugas activas">
-            -{{ averiasActivas }} fuga{{ averiasActivas > 1 ? 's' : '' }}
+          <span v-if="averias.length > 0" class="badge-averia" title="Averías activas">
+            {{ averias.length }} avería{{ averias.length > 1 ? 's' : '' }}
           </span>
           <strong class="metrica-numero" :class="nivelOxigeno">
             {{ oxigeno }}%
@@ -115,7 +114,6 @@ onUnmounted(() => {
 
     <div class="metrica metrica-tiempo">
       <span class="metrica-etiqueta">
-        <!-- Lucide: clock -->
         <svg class="icono" :class="nivelTiempo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10" />
           <polyline points="12 6 12 12 16 14" />
@@ -150,7 +148,7 @@ onUnmounted(() => {
 }
 
 .metrica-oxigeno {
-  min-width: 190px;
+  min-width: 195px;
 }
 
 .metrica-tiempo {
