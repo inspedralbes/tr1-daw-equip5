@@ -27,9 +27,9 @@ function puedenHablar(socketId, targetId) {
   const receptor = room.players.get(targetId)
   if (!emisor || !receptor) return { ok: false, code: 'PEER_NOT_ALLOWED' }
 
-  // Si ya existe grupo de llamada o zona asignada, deben estar en la misma
-  const grupoEmisor = emisor.callId ?? emisor.groupId ?? emisor.zoneId ?? null
-  const grupoReceptor = receptor.callId ?? receptor.groupId ?? receptor.zoneId ?? null
+  // Prioridad: zona (sala o intercom) > llamada de proximidad (#90)
+  const grupoEmisor = emisor.groupId ?? emisor.callId ?? null
+  const grupoReceptor = receptor.groupId ?? receptor.callId ?? null
 
   if (grupoEmisor !== null || grupoReceptor !== null) {
     if (!grupoEmisor || grupoEmisor !== grupoReceptor) {
