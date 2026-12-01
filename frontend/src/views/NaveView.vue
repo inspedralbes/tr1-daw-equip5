@@ -2,15 +2,14 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
 import ZonaFeedback from '@/components/ZonaFeedback.vue'
+import CrewPanel from '@/components/CrewPanel.vue'
+import MissionHud from '@/components/MissionHud.vue'
 import VideoPanel from '@/components/VideoPanel.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
-import { iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
-import { aplicarEstadoMediaLocal } from '@/services/webrtc'
-import CrewPanel from '@/components/CrewPanel.vue'
-import MissionHud from '@/components/MissionHud.vue'
+import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
 
 const user = useUserStore()
 const zonaActual = ref('')
