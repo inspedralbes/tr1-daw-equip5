@@ -1,4 +1,3 @@
-// backend/src/state/gameLoop.js
 
 const TICK_MS = 1000 // 1 tick por segundo
 const DEFAULT_DURATION_SEC = 300 // 5 minutos de misión
