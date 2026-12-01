@@ -70,6 +70,10 @@ export default class NaveScene extends Phaser.Scene {
     camara.setZoom(2) // se ve la mitad del mapa, más grande
     camara.startFollow(this.jugador.sprite, true, 0.1, 0.1) // sigue al jugador con suavidad
 
+    // ---------- #91: el intercom parpadea si hay alguien conectado ----------
+    this.intercoms = intercoms
+    bus.on('intercom:state', ({ members = [] } = {}) => this.pintarIntercom(members))
+
     // Siempre lo último: avisa a Vue de que ya puede mandar 'player:init'
     bus.emit('scene:ready', { x: inicio.x, y: inicio.y })
   }
@@ -77,5 +81,19 @@ export default class NaveScene extends Phaser.Scene {
   update(time, delta) {
     this.jugador.update()
     this.remotos.update(delta)
+  }
+
+  // #91: los dos botones de intercom parpadean en verde mientras haya alguien conectado
+  pintarIntercom(members) {
+    const activo = members.length > 0
+    for (const { sprite } of this.intercoms) {
+      if (!sprite) continue
+      if (activo && this.anims.exists('intercom-parpadeo')) sprite.play('intercom-parpadeo', true)
+      else {
+        sprite.stop()
+        sprite.setFrame(0)
+      }
+      sprite.setTint(activo ? 0x4ade80 : 0xffffff) // verde si está activo
+    }
   }
 }

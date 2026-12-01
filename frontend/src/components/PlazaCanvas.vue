@@ -60,6 +60,11 @@ function alSalirJugador({ id }) {
   bus.emit('remote:left', { id })
 }
 
+// Servidor → Phaser: quién está en el intercom (#91)
+function alCambiarIntercom(datos) {
+  bus.emit('intercom:state', datos)
+}
+
 // Servidor → Phaser: posiciones en lote (batch) del tick del servidor
 function alRecibirPosiciones(datos) {
   const lista = Array.isArray(datos) ? datos : datos?.positions
@@ -83,6 +88,7 @@ onMounted(() => {
   socket.on('players:positions', alRecibirPosiciones)
   socket.on('player:correct', alCorregirPosicion)
   socket.on('media:state-changed', alCambiarMedia)
+  socket.on('intercom:state', alCambiarIntercom)
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -123,6 +129,7 @@ onUnmounted(() => {
   socket.off('players:positions', alRecibirPosiciones)
   socket.off('player:correct', alCorregirPosicion)
   socket.off('media:state-changed', alCambiarMedia)
+  socket.off('intercom:state', alCambiarIntercom)
   players.reset()
 })
 </script>

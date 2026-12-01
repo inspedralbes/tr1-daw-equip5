@@ -64,7 +64,7 @@ export function iniciarTickPosiciones(io) {
 
       if (positions.length === 0) continue
 
-      io.to(room.id).volatile.emit(EVENTO_POSICIONES_PROTO, { positions, ts })
+      io.to(room.id).volatile.emit(EVENTO_POSICIONES, { positions, ts })
     }
 
     salasSucias.clear()
