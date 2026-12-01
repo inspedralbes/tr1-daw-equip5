@@ -39,7 +39,7 @@ function alEntrarZona(datos) {
   const etiqueta = nombreDeZona(zoneId, name)
   user.setZone(zoneId)
   zonaActual.value = etiqueta
-  mostrarToast(`➜ Has entrado en: ${etiqueta}`)
+  mostrarToast(`Has entrado en: ${etiqueta}`)
 }
 
 function alSalirZona(datos) {
@@ -73,14 +73,46 @@ onUnmounted(() => {
     <div class="hud-bloque">
       <span class="hud-etiqueta">Estás en</span>
       <strong class="hud-valor" :class="{ 'en-sala': zonaActual }">
-        {{ zonaActual ? `⚡ ${zonaActual}` : '🚶 Pasillo' }}
+        <svg
+          v-if="zonaActual"
+          class="icono-zona"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+        <svg
+          v-else
+          class="icono-zona"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+        </svg>
+        <span>{{ zonaActual || 'Pasillo' }}</span>
       </strong>
     </div>
   </header>
 
   <Transition name="toast">
     <div v-if="toast" class="zona-toast" role="status" aria-live="polite">
-      {{ toast }}
+      <svg
+        class="icono-toast"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+      >
+        <path d="M5 12h14" />
+        <path d="m12 5 7 7-7 7" />
+      </svg>
+      <span>{{ toast }}</span>
     </div>
   </Transition>
 </template>
@@ -101,7 +133,7 @@ onUnmounted(() => {
 
 .hud-bloque {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
 }
 
@@ -113,6 +145,9 @@ onUnmounted(() => {
 }
 
 .hud-valor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 1.15rem;
   color: #cbd5e1;
 }
@@ -121,11 +156,20 @@ onUnmounted(() => {
   color: #34d399;
 }
 
+.icono-zona {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
 .zona-toast {
   position: fixed;
   bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;
   border: 2px solid #10b981;
@@ -137,6 +181,13 @@ onUnmounted(() => {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   z-index: 1000;
+}
+
+.icono-toast {
+  width: 16px;
+  height: 16px;
+  color: #34d399;
+  flex-shrink: 0;
 }
 
 .toast-enter-active,
