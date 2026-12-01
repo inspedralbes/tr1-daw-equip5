@@ -7,7 +7,6 @@ import { recalcularProximidad } from '../state/llamadas.js'
 // (services/movimiento.js y PlazaCanvas.vue) y con doc/protocol.md.
 export const EVENTO_MOVER = 'player:move' // cliente -> servidor: { x, y, dir, anim? }
 export const EVENTO_CORREGIR = 'player:correct' // servidor -> cliente: { x, y }
-export const EVENTO_POSICIONES = 'server:positions' // servidor -> cliente: [{ id, x, y, dir, anim }]
 export const EVENTO_POSICIONES_PROTO = 'players:positions' // servidor -> cliente: { positions, ts }
 
 export const TICK_MS = 100 // 10 Hz (cada 100 ms)
@@ -38,7 +37,6 @@ export function registerMovimientoHandlers(socket) {
   }
 
   socket.on(EVENTO_MOVER, onMover)
-  socket.on('client:move', onMover)
 }
 
 // Tick del servidor: cada TICK_MS difunde en lote (batch) las posiciones de cada sala
@@ -66,8 +64,7 @@ export function iniciarTickPosiciones(io) {
 
       if (positions.length === 0) continue
 
-      io.to(room.id).volatile.emit(EVENTO_POSICIONES, positions)
-      io.to(room.id).volatile.emit(EVENTO_POSICIONES_PROTO, { positions, ts })
+      io.to(room.id).volatile.emit(EVENTO_POSICIONES, { positions, ts })
     }
 
     salasSucias.clear()
