@@ -162,15 +162,23 @@ Les zones es defineixen a l'arxiu del mapa (`shared/maps/<mapId>.json`), que **l
 ```
  
 Tipus de zona: `call` (tothom dins és al mateix grup de videotrucada), `chat` (només xat de zona), `info` (només UI, sense comunicació).
- 
-El servidor calcula la zona de cada jugador a partir de la seva posició a cada `player:move` i emet només quan canvia.
- 
+
+El servidor calcula la zona de cada jugador a partir de la seva posició a cada `player:move` vàlid i també en fer `room:enter`, i emet només quan canvia. Si un intercom és dins d'una sala, té prioritat l'intercom.
+
+Cada zona pertany a un **grup** (`groupId`): una sala és el seu propi grup (`groupId` = `zoneId`) i tots els intercoms tenen `groupId: "intercom"`. El grup és el que decideix qui parla amb qui: cada grup és una *room* de Socket.IO `zone:<roomId>:<groupId>`, `members` són els jugadors del mateix grup i el servidor de senyalització WebRTC (§4.2) compara `groupId`. El `zoneId` es manté per saber a quin punt concret és el jugador (HUD).
+
+```text
+Pont                      Comunicacions
+[intercom-puente] ─┐   ┌─ [intercom-comunicaciones]
+                   └───┴─► grup "intercom"  →  canal zone:<roomId>:intercom
+```
+
 | Esdeveniment | Dir. | Payload | Efecte | Sprint |
 |---|---|---|---|---|
-| `zone:entered` | S→C | `{ zoneId, type, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren | S2 |
+| `zone:entered` | S→C | `{ zoneId, groupId, type, name, members: string[] }` | Al jugador que entra; `members` = ids que ja hi eren **al mateix grup** (en un intercom, inclou els dels altres intercoms) | S2 |
 | `zone:left` | S→C | `{ zoneId }` | Al jugador que surt | S2 |
-| `zone:member-joined` | S→C | `{ zoneId, id }` | Als que ja hi eren | S2 |
-| `zone:member-left` | S→C | `{ zoneId, id }` | Als que es queden | S2 |
+| `zone:member-joined` | S→C | `{ zoneId, groupId, id }` | Als que ja hi eren al grup; `zoneId` = punt on ha entrat | S2 |
+| `zone:member-left` | S→C | `{ zoneId, id }` | Als que es queden al grup | S2 |
 | `proximity:update` | S→C | `{ near: { id: string, distance: number }[] }` | Només quan canvia el conjunt de jugadors a prop (radi `PROXIMITY_RADIUS`, p. ex. 96 px) | S3 |
  
 #### Sales i intercomunicadors (Alerta Roja)
@@ -186,8 +194,9 @@ Ids actuals: sales `reactor`, `puente`, `soporte-vital`, `motores`, `comunicacio
  
 Regles:
  
-- Tots els punts d'intercom formen **una sola trucada compartida**, encara que siguin a sales diferents.
+- Tots els punts d'intercom formen **una sola trucada compartida**, encara que siguin a sales diferents: tots tenen `groupId: "intercom"` (implementat a #89).
 - En entrar a un intercom, el servidor treu el jugador de la trucada de la seva sala (`call:ended`) i **després** l'afegeix a la de l'intercom (`call:started`). En sortir-ne fa el contrari. L'ordre és sempre `call:ended` → `call:started`, i el client tanca les connexions antigues abans d'obrir les noves.
+
 Els esdeveniments de zona són el **disparador** de la videotrucada (veure §4). La proximitat (`proximity:update`) és opcional i s'usa per al xat de proximitat o per a trucades per veïnatge.
  
 ### 3.4 Xat
@@ -247,7 +256,7 @@ Socket.IO només **transporta** la senyalització; el vídeo i l'àudio viatgen 
 ### 4.1 Topologia i grups de trucada
  
 - **Malla (*mesh*)**: cada membre del grup té una `RTCPeerConnection` amb tots els altres. Màxim **`maxCallSize` = 6** persones per grup (si no, `CALL_FULL`).
-- **Grup de trucada** = els membres d'una zona de tipus `call`. (En S3, opcionalment, també un grup per proximitat.)
+- **Grup de trucada** = els membres d'un mateix `groupId` (una sala, o tots els intercoms junts; veure §3.3). (En S3, opcionalment, també un grup per proximitat.)
 - **Qui inicia?** Per evitar *glare* (dues ofertes creuades), **sempre ofereix qui acaba d'entrar** al grup: en rebre `zone:entered` amb `members`, crea una oferta per a cada `id` de `members`. Els que ja hi eren només esperen `rtc:offer`.
 ### 4.2 Esdeveniments
  
@@ -262,7 +271,8 @@ Socket.IO només **transporta** la senyalització; el vídeo i l'àudio viatgen 
 **El servidor només fa de repetidor**, però abans de reenviar comprova que:
  
 1. L'emissor i el destinatari són a la mateixa sala.
-2. Tots dos són al mateix grup de trucada (mateixa zona `call`).
+2. Tots dos són al mateix grup de trucada (mateix `groupId`).
+
 Si no, respon `rtc:error` amb `PEER_NOT_ALLOWED` i no reenvia res. El servidor **no inspecciona ni emmagatzema** l'SDP.
  
 ### 4.3 Servidors ICE (STUN/TURN)
