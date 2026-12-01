@@ -68,7 +68,7 @@ onMounted(() => {
 
   socket.on('room:player-joined', alEntrarJugador)
   socket.on('room:player-left', alSalirJugador)
-  socket.on('server:positions', alRecibirPosiciones)
+  socket.on('players:positions', alRecibirPosiciones)
   socket.on('player:correct', alCorregirPosicion)
 
   game = new Phaser.Game({
@@ -107,7 +107,7 @@ onUnmounted(() => {
 
   socket.off('room:player-joined', alEntrarJugador)
   socket.off('room:player-left', alSalirJugador)
-  socket.off('server:positions', alRecibirPosiciones)
+  socket.off('players:positions', alRecibirPosiciones)
   socket.off('player:correct', alCorregirPosicion)
 })
 </script>
