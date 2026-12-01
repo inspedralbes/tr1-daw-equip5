@@ -5,6 +5,7 @@ import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
+import CrewPanel from '@/components/CrewPanel.vue'
 
 const user = useUserStore()
 const elementosMapa = ref([])
@@ -46,7 +47,7 @@ onBeforeUnmount(() => {
     <ZonaFeedback />
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas @mapa-cargado="elementosMapa = $event" />
-
+      <CrewPanel />
       <aside
         style="
           min-width: 260px;
