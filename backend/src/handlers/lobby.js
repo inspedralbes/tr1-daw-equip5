@@ -71,7 +71,7 @@ export function registerLobbyHandlers(io, socket) {
       return cb(fail("RATE_LIMITED"));
 
     const usuario = getUsuario(socket.id);
-    if (!usuario) return cb(fail("INVALID_PAYLOAD")); // no hauria de passar: cal fer client:hello abans
+    if (!usuario) return cb(fail("INVALID_PAYLOAD")); // no hauria de passar: cal fer user:hello abans
 
     // NUEVO: si ya está en una nave, no se crea nada
     if (getRoomOfPlayer(socket.id)) return cb(fail("ALREADY_IN_ROOM"));

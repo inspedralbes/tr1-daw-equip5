@@ -39,6 +39,7 @@ function extraerObjetos(map) {
       intercoms.push({
         id: objeto.name,
         roomZone: props.roomZone,
+        radio: props.radio ?? 64,
         x: objeto.x,
         y: objeto.y,
       })

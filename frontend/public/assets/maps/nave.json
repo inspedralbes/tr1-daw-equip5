@@ -3323,11 +3323,16 @@
      "point": false,
      "visible": true,
      "rotation": 0,
-     "properties": [
+        "properties": [
       {
        "name": "roomZone",
        "type": "string",
        "value": "puente"
+      },
+      {
+       "name": "radio",
+       "type": "int",
+       "value": 64
       }
      ]
     },
@@ -3342,11 +3347,16 @@
      "point": false,
      "visible": true,
      "rotation": 0,
-     "properties": [
+        "properties": [
       {
        "name": "roomZone",
        "type": "string",
        "value": "comunicaciones"
+      },
+      {
+       "name": "radio",
+       "type": "int",
+       "value": 64
       }
      ]
     },
