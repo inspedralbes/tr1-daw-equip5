@@ -5,6 +5,8 @@ import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
+import { enviarMedia } from '@/services/media'
+import { aplicarEstadoMediaLocal } from '@/services/webrtc'
 import CrewPanel from '@/components/CrewPanel.vue'
 
 const user = useUserStore()
@@ -21,6 +23,16 @@ function alSalirZona({ zoneId }) {
     user.setZone(null)
     zonaActual.value = ''
   }
+}
+function alternarAudio() {
+  user.toggleAudio()
+  aplicarEstadoMediaLocal() // apaga/enciende los tracks si hay stream
+  enviarMedia(user.media.audio, user.media.video)
+}
+function alternarVideo() {
+  user.toggleVideo()
+  aplicarEstadoMediaLocal()
+  enviarMedia(user.media.audio, user.media.video)
 }
 function alEntrarOtro({ zoneId, id }) { console.log('[zona]', id, 'entra en', zoneId) }
 function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zoneId) }
@@ -55,9 +67,16 @@ onBeforeUnmount(() => {
           color: white;
           padding: 16px;
           border-radius: 10px;
-        "
-      >
+        ">
         <p><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
+        <div style="display: flex; gap: 8px; margin-bottom: 12px">
+          <button @click="alternarAudio">
+            {{ user.media.audio ? 'Silenciar' : 'Activar micro' }}
+          </button>
+          <button @click="alternarVideo">
+            {{ user.media.video ? 'Apagar cámara' : 'Activar cámara' }}
+          </button>
+        </div>
         <h3>Objetos del mapa</h3>
         <p v-if="elementosMapa.length === 0">Cargando el mapa…</p>
         <ul>

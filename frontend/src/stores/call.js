@@ -43,7 +43,6 @@ export const useCallStore = defineStore('call', {
             this.localStream?.getTracks().forEach((t) => t.stop())
             this.localStream = null
         },
-
         // room:join ack
         setConfig({ iceServers, limits }) {
             this.iceServers = iceServers ?? []
