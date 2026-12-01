@@ -239,7 +239,7 @@ function alRecibirIce(datos) {
   const peer = peers.get(from)
   if (peer) {
     try {
-      peer.signal(cand.candidate ? cand : { candidate: cand })
+      peer.signal({ candidate: cand })
     } catch (err) {
       console.warn('[webrtc] Error al procesar candidato ICE:', err)
     }
