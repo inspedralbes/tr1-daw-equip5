@@ -10,6 +10,7 @@ import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { enviarMedia } from '@/services/media'
 import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
+import AlarmPanel from '@/components/AlarmPanel.vue'
 import IntroVideo from '@/components/IntroVideo.vue'
 import { useGameStore } from '@/stores/game'
 
@@ -74,6 +75,9 @@ onBeforeUnmount(() => {
       <ZonaFeedback />
       <MissionHud />
     </div>
+
+    <AlarmPanel />
+
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
