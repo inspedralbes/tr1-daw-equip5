@@ -13,6 +13,11 @@ const user = useUserStore()
 const elementosMapa = ref([])
 const zonaActual = ref('')
 
+const enIntercom = ref(0)
+function alCambiarIntercom({ members = [] } = {}) {
+  enIntercom.value = members.length
+}
+
 function alEntrarZona({ zoneId, name, members }) {
   user.setZone(zoneId)
   zonaActual.value = name ?? zoneId
@@ -40,6 +45,7 @@ function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zone
 onMounted(() => {
   iniciarMovimiento()
   socket.on('zone:entered', alEntrarZona)
+  socket.on('intercom:state', alCambiarIntercom)
   socket.on('zone:left', alSalirZona)
   socket.on('zone:member-joined', alEntrarOtro)
   socket.on('zone:member-left', alSalirOtro)
@@ -51,6 +57,7 @@ onBeforeUnmount(() => {
   socket.off('zone:left', alSalirZona)
   socket.off('zone:member-joined', alEntrarOtro)
   socket.off('zone:member-left', alSalirOtro)
+  socket.off('intercom:state', alCambiarIntercom)
 })
 </script>
 
@@ -69,6 +76,7 @@ onBeforeUnmount(() => {
           border-radius: 10px;
         ">
         <p><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
+        <p v-if="enIntercom > 0"><strong>📞 Intercom:</strong> {{ enIntercom }} conectado(s)</p>
         <div style="display: flex; gap: 8px; margin-bottom: 12px">
           <button @click="alternarAudio">
             {{ user.media.audio ? 'Silenciar' : 'Activar micro' }}
