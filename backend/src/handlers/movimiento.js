@@ -1,6 +1,7 @@
 import { getRoomOfPlayer, getRooms, getMap } from '../state/rooms.js'
 import { validarMovimiento } from '../state/movimiento.js'
 import { actualizarZona } from './zonas.js'
+import { recalcularProximidad } from '../state/llamadas.js'
 
 // Nombres de los eventos. Tienen que coincidir con lo que emite/escucha el cliente
 // (services/movimiento.js y PlazaCanvas.vue) y con doc/protocol.md.
@@ -25,6 +26,7 @@ export function registerMovimientoHandlers(socket) {
     if (ok) {
       salasSucias.add(room.id)
       actualizarZona(socket, room, jugador) // ¿ha cambiado de zona? (#76)
+      recalcularProximidad(room)
       return
     }
 
