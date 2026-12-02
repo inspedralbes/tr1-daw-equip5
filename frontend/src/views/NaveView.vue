@@ -23,7 +23,14 @@ function alRecibirPanel(datos) {
   panelActual.value = datos
 }
 function alIntentarReparar(intento) {
-  console.log('[reparar]', intento)
+  socket.emit('client:repairAttempt', { respuesta: intento }, (res) => {
+    if (res?.ok) {
+      panelActual.value = null
+    } else if (res?.message) {
+      // Opcional: pasar error al RepairPanel o mostrar aviso
+      console.warn('[reparar]', res.message)
+    }
+  })
 }
 
 const enIntercom = ref(0)
@@ -52,6 +59,8 @@ function alEntrarOtro({ zoneId, id }) {
 function alSalirOtro({ zoneId, id }) {
   console.log('[zona]', id, 'sale de', zoneId)
 }
+
+
 
 onMounted(() => {
   iniciarMovimiento()

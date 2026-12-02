@@ -1,6 +1,10 @@
 import { getRoomOfPlayer } from "../state/rooms.js";
 import { actualizarZona } from "./zonas.js";
-import { buildShipStatePayload } from "../state/gameLoop.js";
+import {
+  buildShipStatePayload,
+  validateRepairAttempt,
+  readManualNote,
+} from "../state/gameLoop.js";
 
 export function avisarSalida(io, roomId, socketId) {
   if (!roomId) return;
@@ -33,7 +37,7 @@ export function registerRoomHandlers(io, socket) {
     yo.anim ??= "idle";
 
     const otros = [...room.players.values()].filter(
-      (j) => j.id !== socket.id && j.x !== undefined,
+      (j) => j.id !== socket.id && j.x !== undefined
     );
 
     cb({
@@ -47,5 +51,53 @@ export function registerRoomHandlers(io, socket) {
 
     socket.to(room.id).emit("room:player-joined", { player: yo });
     actualizarZona(socket, room, yo);
+  });
+
+  socket.on("client:readManual", (payload, cb) => {
+    const room = getRoomOfPlayer(socket.id);
+    const yo = room?.players.get(socket.id);
+    if (!room || !yo) {
+      if (typeof cb === "function") {
+        cb({ ok: false, message: "No estás en una sala." });
+      }
+      return;
+    }
+
+    const res = readManualNote(io, room, socket.id, payload?.spawnId);
+    if (typeof cb === "function") cb(res);
+  });
+
+  socket.on("client:repairAttempt", (payload, cb) => {
+    const room = getRoomOfPlayer(socket.id);
+    const yo = room?.players.get(socket.id);
+    if (!room || !yo?.zoneId) {
+      if (typeof cb === "function") {
+        cb({ ok: false, message: "No estás dentro de una sala." });
+      }
+      return;
+    }
+
+    const respuesta = payload?.respuesta ?? payload?.answer;
+    const resultado = validateRepairAttempt(
+      io,
+      room,
+      socket.id,
+      yo.zoneId,
+      respuesta
+    );
+
+    if (typeof cb === "function") cb(resultado);
+  });
+
+  socket.on("crew:help-request", (payload) => {
+    const room = getRoomOfPlayer(socket.id);
+    const yo = room?.players.get(socket.id);
+    if (!room || !yo || !payload?.to) return;
+
+    io.to(payload.to).emit("server:helpRequested", {
+      fromId: socket.id,
+      fromName: payload.fromName || yo.name || "Un tripulante",
+      zoneId: payload.zoneId ?? yo.zoneId ?? null,
+    });
   });
 }

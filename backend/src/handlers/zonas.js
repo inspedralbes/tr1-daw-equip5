@@ -1,21 +1,19 @@
 import { getMap } from "../state/rooms.js";
 import { zonaEn, canalDeZona, grupoDeZona } from "../state/zonas.js";
+import { getBreakdownInZone, buildPanelPayload } from "../state/gameLoop.js";
 
-// Ids de los jugadores que están en algún intercom (#91)
 export function miembrosIntercom(room) {
   return [...room.players.values()]
     .filter((j) => j.groupId === "intercom")
     .map((j) => j.id);
 }
 
-// Avisa a TODA la nave de quién está en el intercom (#91)
 function avisarIntercom(socket, room) {
   socket.nsp
     .to(room.id)
     .emit("intercom:state", { members: miembrosIntercom(room) });
 }
 
-// Saca al jugador de su zona actual (si está en una) y avisa
 export function salirDeZona(socket, room, jugador) {
   const zoneId = jugador?.zoneId;
   if (!zoneId) return;
@@ -31,20 +29,18 @@ export function salirDeZona(socket, room, jugador) {
   if (eraIntercom) avisarIntercom(socket, room); // ya sin él (#91)
 }
 
-// Llamar cada vez que el jugador cambia de posición
 export function actualizarZona(socket, room, jugador) {
   const zona = zonaEn(getMap(room.mapId), jugador.x, jugador.y);
   const nueva = zona?.id ?? null;
   const anterior = jugador.zoneId ?? null;
 
-  if (nueva === anterior) return; // solo se avisa cuando CAMBIA
+  if (nueva === anterior) return;
 
   salirDeZona(socket, room, jugador);
-  if (!zona) return; // ahora está en un pasillo
+  if (!zona) return;
 
   const grupo = grupoDeZona(zona);
   const canal = canalDeZona(room.id, grupo);
-  // miembros = los del mismo GRUPO (si es intercom, incluye al del otro intercom)
   const miembros = [...room.players.values()]
     .filter((j) => j.id !== jugador.id && j.groupId === grupo)
     .map((j) => j.id);
@@ -60,6 +56,14 @@ export function actualizarZona(socket, room, jugador) {
     name: zona.name,
     members: miembros,
   });
+
+
+
+  const averiaActiva = getBreakdownInZone(room, zona.id);
+  if (averiaActiva) {
+    socket.emit("server:panelData", buildPanelPayload(averiaActiva, socket.id));
+  }
+
   socket.to(canal).emit("zone:member-joined", {
     zoneId: zona.id,
     groupId: grupo,
