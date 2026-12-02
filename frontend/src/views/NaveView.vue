@@ -13,10 +13,20 @@ import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/service
 import AlarmPanel from '@/components/AlarmPanel.vue'
 import IntroVideo from '@/components/IntroVideo.vue'
 import { useGameStore } from '@/stores/game'
+import RepairPanel from '@/components/RepairPanel.vue'
 
 const user = useUserStore()
 const game = useGameStore()
 const zonaActual = ref('')
+
+const panelActual = ref(null)
+function alRecibirPanel(datos) {
+  panelActual.value = datos
+}
+function alIntentarReparar(intento) {
+  // TODO (otra historia): socket.emit('client:repairAttempt', intento)
+  console.log('[reparar]', intento)
+}
 
 const enIntercom = ref(0)
 function alCambiarIntercom({ members = [] } = {}) {
@@ -32,6 +42,7 @@ function alSalirZona({ zoneId }) {
   if (user.zoneId === zoneId) {
     user.setZone(null)
     zonaActual.value = ''
+    panelActual.value = null
   }
 }
 function alternarAudio() {
@@ -55,6 +66,7 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('zone:member-joined', alEntrarOtro)
   socket.on('zone:member-left', alSalirOtro)
+  socket.on('server:panelData', alRecibirPanel)
 })
 
 onBeforeUnmount(() => {
@@ -65,6 +77,7 @@ onBeforeUnmount(() => {
   socket.off('zone:member-joined', alEntrarOtro)
   socket.off('zone:member-left', alSalirOtro)
   socket.off('intercom:state', alCambiarIntercom)
+  socket.off('server:panelData', alRecibirPanel)
 })
 </script>
 
@@ -78,11 +91,12 @@ onBeforeUnmount(() => {
 
     <AlarmPanel />
 
+    <RepairPanel v-if="panelActual" :panel="panelActual" @close="panelActual = null" @attempt="alIntentarReparar" />
+
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
-      <aside
-        style="
+      <aside style="
           min-width: 260px;
           background: #1e293b;
           color: white;
@@ -125,5 +139,4 @@ onBeforeUnmount(() => {
   margin: 0;
   flex: 1;
 }
-
 </style>
