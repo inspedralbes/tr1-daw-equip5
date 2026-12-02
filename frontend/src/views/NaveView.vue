@@ -8,8 +8,7 @@ import VideoPanel from '@/components/VideoPanel.vue'
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
-import { enviarMedia } from '@/services/media'
-import { aplicarEstadoMediaLocal, iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
+import { iniciarWebRTC, detenerWebRTC } from '@/services/webrtc'
 import AlarmPanel from '@/components/AlarmPanel.vue'
 import IntroVideo from '@/components/IntroVideo.vue'
 import { useGameStore } from '@/stores/game'
@@ -24,7 +23,6 @@ function alRecibirPanel(datos) {
   panelActual.value = datos
 }
 function alIntentarReparar(intento) {
-  // TODO (otra historia): socket.emit('client:repairAttempt', intento)
   console.log('[reparar]', intento)
 }
 
@@ -38,6 +36,7 @@ function alEntrarZona({ zoneId, name, members }) {
   zonaActual.value = name ?? zoneId
   console.log('[zona] entro en', zoneId, 'ya había:', members)
 }
+
 function alSalirZona({ zoneId }) {
   if (user.zoneId === zoneId) {
     user.setZone(null)
@@ -45,18 +44,14 @@ function alSalirZona({ zoneId }) {
     panelActual.value = null
   }
 }
-function alternarAudio() {
-  user.toggleAudio()
-  aplicarEstadoMediaLocal() // apaga/enciende los tracks si hay stream
-  enviarMedia(user.media.audio, user.media.video)
+
+function alEntrarOtro({ zoneId, id }) {
+  console.log('[zona]', id, 'entra en', zoneId)
 }
-function alternarVideo() {
-  user.toggleVideo()
-  aplicarEstadoMediaLocal()
-  enviarMedia(user.media.audio, user.media.video)
+
+function alSalirOtro({ zoneId, id }) {
+  console.log('[zona]', id, 'sale de', zoneId)
 }
-function alEntrarOtro({ zoneId, id }) { console.log('[zona]', id, 'entra en', zoneId) }
-function alSalirOtro({ zoneId, id }) { console.log('[zona]', id, 'sale de', zoneId) }
 
 onMounted(() => {
   iniciarMovimiento()
@@ -96,23 +91,19 @@ onBeforeUnmount(() => {
     <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
       <PlazaCanvas />
       <CrewPanel />
-      <aside style="
+      <aside
+        style="
           min-width: 260px;
           background: #1e293b;
           color: white;
           padding: 16px;
           border-radius: 10px;
-        ">
-        <p><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
-        <p v-if="enIntercom > 0"><strong>📞 Intercom:</strong> {{ enIntercom }} conectado(s)</p>
-        <div style="display: flex; gap: 8px; margin-bottom: 12px">
-          <button @click="alternarAudio">
-            {{ user.media.audio ? 'Silenciar' : 'Activar micro' }}
-          </button>
-          <button @click="alternarVideo">
-            {{ user.media.video ? 'Apagar cámara' : 'Activar cámara' }}
-          </button>
-        </div>
+        "
+      >
+        <p style="margin-bottom: 10px"><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
+        <p v-if="enIntercom > 0" style="margin-bottom: 10px">
+          <strong>Intercom:</strong> {{ enIntercom }} conectado(s)
+        </p>
         <VideoPanel />
       </aside>
     </main>
@@ -133,7 +124,6 @@ onBeforeUnmount(() => {
   gap: 16px;
   padding: 16px 20px 0;
 }
-
 
 .barra-superior-hud :deep(.hud-zona) {
   margin: 0;
