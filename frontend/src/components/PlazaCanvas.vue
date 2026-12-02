@@ -76,12 +76,19 @@ function alCorregirPosicion(pos) {
   bus.emit('player:correct', pos)
 }
 
+// Phaser → servidor: el jugador ha pulsado E junto a una consola.
+// El servidor responderá con server:panelData solo si está en la sala y hay avería.
+function alInteractuarConsola({ consoleId }) {
+  socket.emit('client:consoleOpen', { consoleId })
+}
+
 onMounted(() => {
   if (game) return // nunca dos juegos a la vez
 
   // Antes de crear el juego, para no perder los avisos de la escena
   bus.on('scene:ready', alEscenaLista)
   bus.on('mapa:elementos', alRecibirElementos)
+  bus.on('console:interact', alInteractuarConsola)
 
   socket.on('room:player-joined', alEntrarJugador)
   socket.on('room:player-left', alSalirJugador)
@@ -89,6 +96,7 @@ onMounted(() => {
   socket.on('player:correct', alCorregirPosicion)
   socket.on('media:state-changed', alCambiarMedia)
   socket.on('intercom:state', alCambiarIntercom)
+
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
