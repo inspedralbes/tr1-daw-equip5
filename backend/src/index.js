@@ -21,6 +21,7 @@ import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
 import { leaveCall } from "./state/llamadas.js";
 
 import { registerMediaHandlers } from "./handlers/media.js";
+import { registerConsolasHandlers } from "./handlers/consolas.js";
 
 const app = express();
 const server = http.createServer(app); // HTTP server shared by Express and Socket.IO
@@ -45,6 +46,7 @@ io.on("connection", (socket) => {
   registerRoomHandlers(io, socket);
   registerMovimientoHandlers(socket);
   registerMediaHandlers(socket);
+  registerConsolasHandlers(socket);
   registerRtcHandlers(io, socket);
   registerIntroHandlers(io, socket);
 
