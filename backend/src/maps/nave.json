@@ -1,0 +1,116 @@
+{
+  "id": "nave",
+  "name": "Nave principal",
+  "maxPlayers": 5,
+  "objects": [],
+  "width": 1280,
+  "height": 800,
+  "spawn": {
+    "x": 1072,
+    "y": 656
+  },
+  "zones": [
+    {
+      "id": "reactor",
+      "type": "room",
+      "name": "Reactor",
+      "rect": {
+        "x": 32,
+        "y": 32,
+        "w": 352,
+        "h": 256
+      }
+    },
+    {
+      "id": "puente",
+      "type": "room",
+      "name": "Puente",
+      "rect": {
+        "x": 416,
+        "y": 32,
+        "w": 416,
+        "h": 256
+      }
+    },
+    {
+      "id": "soporte-vital",
+      "type": "room",
+      "name": "Soporte vital",
+      "rect": {
+        "x": 864,
+        "y": 32,
+        "w": 384,
+        "h": 256
+      }
+    },
+    {
+      "id": "motores",
+      "type": "room",
+      "name": "Motores",
+      "rect": {
+        "x": 32,
+        "y": 512,
+        "w": 352,
+        "h": 256
+      }
+    },
+    {
+      "id": "comunicaciones",
+      "type": "room",
+      "name": "Comunicaciones",
+      "rect": {
+        "x": 416,
+        "y": 512,
+        "w": 416,
+        "h": 256
+      }
+    },
+    {
+      "id": "enfermeria",
+      "type": "room",
+      "name": "Enfermeria",
+      "rect": {
+        "x": 864,
+        "y": 512,
+        "w": 384,
+        "h": 256
+      }
+    },
+    {
+      "id": "intercom-puente",
+      "type": "intercom",
+      "name": "intercom-puente",
+      "rect": {
+        "x": 608,
+        "y": 96,
+        "w": 32,
+        "h": 32
+      }
+    },
+    {
+      "id": "intercom-comunicaciones",
+      "type": "intercom",
+      "name": "intercom-comunicaciones",
+      "rect": {
+        "x": 608,
+        "y": 576,
+        "w": 32,
+        "h": 32
+      }
+    }
+  ],
+  "consoles": [
+    {
+      "id": "consola-reactor",
+      "roomZone": "reactor"
+    },
+    {
+      "id": "consola-soporte-vital",
+      "roomZone": "soporte-vital"
+    },
+    {
+      "id": "consola-motores",
+      "roomZone": "motores"
+    }
+  ]
+}

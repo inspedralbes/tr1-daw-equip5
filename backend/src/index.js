@@ -1,29 +1,89 @@
-const express = require('express')
-const http = require('http')
-const { Server } = require('socket.io')
+import express from "express";
+import http from "http";
+import { Server } from "socket.io";
+import { registerLobbyHandlers, broadcastRooms } from "./handlers/lobby.js";
+import { registerRoomHandlers, avisarSalida } from "./handlers/room.js";
+import {
+  registerMovimientoHandlers,
+  iniciarTickPosiciones,
+} from "./handlers/movimiento.js";
+import { registerRtcHandlers } from "./handlers/rtc.js";
+import { registerIntroHandlers } from "./handlers/intro.js";
 
-const app = express()
-const server = http.createServer(app)   // HTTP server shared by Express and Socket.IO
-const io = new Server(server)
+import {
+  setUsuario,
+  eliminarUsuario,
+  listarUsuarios,
+} from "./state/usuarios.js";
 
-const PORT = process.env.BACKEND_PORT || 3000
+import { salirDeZona } from "./handlers/zonas.js";
+import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
+import { leaveCall } from "./state/llamadas.js";
 
-app.get('/api/estado', (req, res) => {
-  res.json({ ok: true })
-})
+import { registerMediaHandlers } from "./handlers/media.js";
+import { registerConsolasHandlers } from "./handlers/consolas.js";
 
-io.on('connection', (socket) => {
-  console.log('Conectado:', socket.id)
+const app = express();
+const server = http.createServer(app); // HTTP server shared by Express and Socket.IO
+const io = new Server(server);
 
-  socket.on('client:hello', (datos) => {
-    console.log('Hola de', datos.name, datos.avatar)
-  })
+const PORT = process.env.BACKEND_PORT || 3000;
 
-  socket.on('disconnect', () => {
-    console.log('Desconectado:', socket.id)
-  })
-})
+app.get("/api/estado", (req, res) => {
+  res.json({ ok: true });
+});
+
+// Manda a todo el mundo quién está conectado al hangar.
+// Las naves van aparte, por lobby:rooms-updated (ver handlers/lobby.js).
+function enviarEstadoLobby() {
+  io.emit("lobby:users-updated", { users: listarUsuarios() });
+}
+
+io.on("connection", (socket) => {
+  console.log("Conectado:", socket.id);
+
+  registerLobbyHandlers(io, socket); // eventos lobby:list-rooms, lobby:create-room, lobby:join-room...
+  registerRoomHandlers(io, socket);
+  registerMovimientoHandlers(socket);
+  registerMediaHandlers(socket);
+  registerConsolasHandlers(socket);
+  registerRtcHandlers(io, socket);
+  registerIntroHandlers(io, socket);
+
+  // El jugador dice quién es (nombre + color) al entrar en el hangar
+  socket.on("user:hello", (datos) => {
+    const name = String(datos?.name || "")
+      .trim()
+      .slice(0, 16);
+    if (name.length < 2) return;
+
+    setUsuario(socket.id, { name, color: datos.avatar || "#64b5f6" });
+
+    enviarEstadoLobby();
+  });
+
+  socket.on("disconnect", () => {
+    console.log("Desconectado:", socket.id);
+    const room = getRoomOfPlayer(socket.id);
+    salirDeZona(socket, room, room?.players.get(socket.id)); // ← nuevo: avisa a los de su zona
+    leaveCall(socket.id);
+    const roomId = leaveRoom(socket.id);
+    avisarSalida(io, roomId, socket.id);
+    // Si se va durante la introducción, el resto puede quedarse esperando su voto: recalculamos
+    if (room && room.enMision && room.players.size > 0) {
+      io.to(room.id).emit("intro:skip-progress", {
+        count: room.introSkips.size,
+        total: room.players.size,
+      });
+    }
+    eliminarUsuario(socket.id);
+    enviarEstadoLobby();
+    broadcastRooms(io);
+  });
+});
+
+iniciarTickPosiciones(io);
 
 server.listen(PORT, () => {
-  console.log(`Servidor en el puerto ${PORT}`)
-})
+  console.log(`Servidor en el puerto ${PORT}`);
+});

@@ -51,7 +51,6 @@ Això justifica el mapa i el vídeo: per resoldre un mòdul cal anar físicament
 - Servei `frontend`: build de Vue servit amb nginx.
 - Servei `backend`: Node.js + Socket.IO.
 - Servei `coturn`: servidor TURN/STUN, necessari perquè WebRTC funcioni darrere de NAT.
-- Opcional: `db` (SQLite/MySQL) si s'afegeix persistència o estadístiques.
 - Xarxa interna de Compose, variables d'entorn a `.env` i un únic `docker compose up` per aixecar-ho tot.
 
 ## Integració Vue ↔ Phaser
