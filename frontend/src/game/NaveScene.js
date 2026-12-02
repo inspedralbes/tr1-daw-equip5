@@ -6,6 +6,8 @@ import { crearMapa } from './mapa'
 import AvataresRemotos from './AvataresRemotos'
 import JugadorLocal from './JugadorLocal'
 
+const RADIO_INTERACCION = 56 // px: a esta distancia de una consola aparece [E]
+
 export default class NaveScene extends Phaser.Scene {
   constructor() {
     super('Nave')
@@ -74,6 +76,21 @@ export default class NaveScene extends Phaser.Scene {
     this.intercoms = intercoms
     bus.on('intercom:state', ({ members = [] } = {}) => this.pintarIntercom(members))
 
+    // ---------- #109: consolas interactivas ----------
+    this.consolas = consolas
+    // false = no secuestrar la tecla E para toda la página (se podrá escribir "e" en los inputs)
+    this.teclaE = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E, false)
+    this.iconoE = this.add
+      .text(0, 0, '[E]', {
+        fontSize: '12px',
+        color: '#0f172a',
+        backgroundColor: '#fde68a',
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(10)
+      .setVisible(false)
+
     // Siempre lo último: avisa a Vue de que ya puede mandar 'player:init'
     bus.emit('scene:ready', { x: inicio.x, y: inicio.y })
   }
@@ -81,6 +98,38 @@ export default class NaveScene extends Phaser.Scene {
   update(time, delta) {
     this.jugador.update()
     this.remotos.update(delta)
+    this.actualizarConsolaCercana()
+  }
+  // #109: busca la consola más cercana, enseña [E] y emite console:interact al pulsarla
+  actualizarConsolaCercana() {
+    const { x, y } = this.jugador.sprite
+    let cerca = null
+    let mejor = RADIO_INTERACCION
+
+    for (const consola of this.consolas) {
+      if (!consola.sprite) continue
+      // el sprite mide 32x32 y su origen es la esquina: el centro está a +16
+      const d = Phaser.Math.Distance.Between(x, y, consola.sprite.x + 16, consola.sprite.y + 16)
+      if (d < mejor) {
+        mejor = d
+        cerca = consola
+      }
+    }
+
+    // Con un panel abierto (jugador congelado) no se enseña el icono ni se interactúa
+    const puede = cerca && !this.jugador.congelado
+    if (puede) {
+      this.iconoE.setPosition(cerca.sprite.x + 16, cerca.sprite.y - 24).setVisible(true)
+    } else {
+      this.iconoE.setVisible(false)
+    }
+
+    // JustDown hay que llamarlo siempre: si no, una pulsación vieja se dispara al acercarte
+    const pulsada = Phaser.Input.Keyboard.JustDown(this.teclaE)
+    const escribiendo = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)
+    if (pulsada && puede && !escribiendo) {
+      bus.emit('console:interact', { consoleId: cerca.id })
+    }
   }
 
   // #91: los dos botones de intercom parpadean en verde mientras haya alguien conectado
