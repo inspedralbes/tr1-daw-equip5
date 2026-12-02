@@ -128,9 +128,10 @@ Copia `.env.example` a `.env` y rellénalo. **El fichero `.env` nunca se sube al
 | `CORS_ORIGIN` | Desde qué URL se permite conectar al servidor | `http://localhost` |
 | `VITE_SOCKET_URL` | URL del servidor para el frontend | `http://localhost:3000` |
 | `DB_PATH` | Ruta del fichero SQLite | `./data/alerta-roja.db` |
-| `TURN_URL` | Dirección del servidor TURN | `turn:localhost:3478` |
-| `TURN_USER` | Usuario del TURN | `alerta` |
-| `TURN_PASS` | Contraseña del TURN | `cambiar-esto` |
+| `TURN_HOST` | IP o dominio público del servidor TURN | `alertaroja.daw.inspedralbes.cat` |
+| `TURN_PORT` | Puerto del servidor TURN | `3478` |
+| `TURN_REALM` | Realm configurado en coturn | `bomb-station` |
+| `TURN_SECRET` | Secreto compartido entre backend y coturn (modo use-auth-secret) | `cambiar-esto` |
 | `DOMAIN` | Dominio para HTTPS (producción) | `alerta-roja.ejemplo.com` |
 
 ---

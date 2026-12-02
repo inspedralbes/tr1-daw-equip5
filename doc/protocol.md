@@ -126,7 +126,7 @@ Són els esdeveniments de l'Entrada i l'Hangar. Les peticions amb resposta segue
  
 | Esdeveniment | Dir. | Payload | Resposta / Efecte | Sprint |
 |---|---|---|---|---|
-| `room:enter` | C→S | `{ x?, y? }` (posició inicial, opcional) | ack `data: { self: Player, players: Player[] }`. `players` = només els que **ja són a la nau** (amb posició). Els altres reben `room:player-joined`. Errors: `NOT_IN_ROOM`. Pendent d'afegir a l'ack: `objects`, `mapId`, `iceServers`, `maxCallSize` | S1 |
+| `room:enter` | C→S | `{ x?, y? }` (posició inicial, opcional) | ack `data: { self: Player, players: Player[], iceServers }`. `players` = només els que **ja són a la nau** (amb posició). Els altres reben `room:player-joined`. Errors: `NOT_IN_ROOM`. Pendent d'afegir a l'ack: `objects`, `mapId`, `maxCallSize` | S1 |
 | `room:player-joined` | S→C | `{ player: Player }` | Difusió a la resta de la sala | S1 |
 | `room:player-left` | S→C | `{ id }` | Difusió a la resta de la sala. En desconnexió també s'emet. | S1 |
 | `player:update` | C→S | `{ name?, avatarId? , media?: {audio, video} }` | ack amb el `Player` actualitzat | S2 |
@@ -279,7 +279,7 @@ Si no, respon `rtc:error` amb `PEER_NOT_ALLOWED` i no reenvia res. El servidor *
  
 ### 4.3 Servidors ICE (STUN/TURN)
  
-- Es lliuren al client dins l'*ack* de `room:enter` (`iceServers`, pendent), no pas codificats al front.
+- Es lliuren al client dins l'*ack* de `room:enter` (`iceServers`), no pas codificats al front.
 - STUN públic + **TURN propi (coturn)** al `docker-compose`, amb credencials **temporals** generades pel servidor (mode `use-auth-secret`, usuari = `timestamp:id`, caducitat d'1 h).
 ### 4.4 Cicle de vida d'una trucada
  

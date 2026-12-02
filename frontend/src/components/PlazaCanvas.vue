@@ -6,12 +6,14 @@ import { bus } from '@/game/bus'
 import { useUserStore } from '@/stores/user'
 import { socket } from '@/services/socket'
 import { usePlayersStore } from '@/stores/players'
+import { useCallStore } from '@/stores/call'
 import { enviarMedia } from '@/services/media'
 
 const emit = defineEmits(['ready', 'mapaCargado'])
 
 const user = useUserStore()
 const players = usePlayersStore()
+const callStore = useCallStore()
 const contenedor = ref(null)
 
 // IMPORTANTE: variables normales, NO ref() ni reactive().
@@ -37,6 +39,7 @@ function alEscenaLista(posicion) {
       return
     }
     players.setAll(res.data.players, user.id)
+    callStore.setConfig({ iceServers: res.data.iceServers })
     // Los que ya estaban en la nave: Phaser crea sus astronautas
     bus.emit('game:init', { myId: user.id, users: res.data.players })
     enviarMedia(user.media.audio, user.media.video)
