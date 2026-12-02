@@ -98,5 +98,19 @@
         "h": 32
       }
     }
+  ],
+  "consoles": [
+    {
+      "id": "consola-reactor",
+      "roomZone": "reactor"
+    },
+    {
+      "id": "consola-soporte-vital",
+      "roomZone": "soporte-vital"
+    },
+    {
+      "id": "consola-motores",
+      "roomZone": "motores"
+    }
   ]
 }

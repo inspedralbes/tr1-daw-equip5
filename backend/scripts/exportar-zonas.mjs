@@ -27,12 +27,16 @@ const zones = objetos
     rect: { x: o.x, y: o.y, w: o.width, h: o.height },
   }));
 
+const consoles = objetos
+  .filter((o) => o.type === "console")
+  .map((o) => ({ id: props(o).consoleId, roomZone: props(o).roomZone }));
 const spawn = objetos.find((o) => o.type === "spawn");
 
 servidor.width = tiled.width * tiled.tilewidth; // 1280
 servidor.height = tiled.height * tiled.tileheight; // 800
 servidor.spawn = spawn ? { x: spawn.x, y: spawn.y } : undefined;
 servidor.zones = zones;
+servidor.consoles = consoles;
 
 writeFileSync(SERVIDOR, JSON.stringify(servidor, null, 2) + "\n");
-console.log(`Exportadas ${zones.length} zonas a src/maps/nave.json`);
+console.log(`Exportadas ${zones.length} zonas y ${consoles.length} consolas a src/maps/nave.json`);
