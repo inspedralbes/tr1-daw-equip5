@@ -7,6 +7,7 @@ import {
   getBreakdownInZone, 
   buildPanelPayload  
 } from "../state/gameLoop.js";
+import { buildIceServers } from "../services/iceServers.js";
 
 export function avisarSalida(io, roomId, socketId) {
   if (!roomId) return;
@@ -48,6 +49,7 @@ export function registerRoomHandlers(io, socket) {
         self: yo,
         players: otros,
         shipState: room.mission ? buildShipStatePayload(room) : null,
+        iceServers: buildIceServers(socket.id),
       },
     });
 
