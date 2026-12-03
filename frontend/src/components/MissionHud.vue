@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { socket } from '@/services/socket'
 
 const tiempoRestante = ref(300)
-const oxigeno = ref(100)
+const integridad = ref(100)
 const averias = ref([])
 const estadoMision = ref('playing')
 
@@ -14,9 +14,9 @@ const tiempoFormateado = computed(() => {
   return `${min}:${seg}`
 })
 
-const nivelOxigeno = computed(() => {
-  if (oxigeno.value <= 25) return 'critico'
-  if (oxigeno.value <= 50) return 'alerta'
+const nivelIntegridad = computed(() => {
+  if (integridad.value <= 25) return 'critico'
+  if (integridad.value <= 50) return 'alerta'
   return 'normal'
 })
 
@@ -31,8 +31,8 @@ function alRecibirShipState(datos) {
   if (typeof datos.timeRemaining === 'number') {
     tiempoRestante.value = datos.timeRemaining
   }
-  if (typeof datos.oxygen === 'number') {
-    oxigeno.value = Math.max(0, Math.min(100, datos.oxygen))
+  if (typeof datos.integrity === 'number') {
+    integridad.value = Math.max(0, Math.min(100, datos.integrity))
   }
   if (Array.isArray(datos.averias)) {
     averias.value = datos.averias
@@ -47,7 +47,7 @@ function alIniciarPartida(datos) {
     alRecibirShipState(datos.shipState)
   } else {
     tiempoRestante.value = 300
-    oxigeno.value = 100
+    integridad.value = 100
     averias.value = []
     estadoMision.value = 'playing'
   }
@@ -56,7 +56,7 @@ function alIniciarPartida(datos) {
 function alTerminarPartida(datos) {
   if (datos?.status) estadoMision.value = datos.status
   if (typeof datos?.timeRemaining === 'number') tiempoRestante.value = datos.timeRemaining
-  if (typeof datos?.oxygen === 'number') oxigeno.value = datos.oxygen
+  if (typeof datos?.integrity === 'number') integridad.value = datos.integrity
 }
 
 onMounted(() => {
@@ -74,39 +74,28 @@ onUnmounted(() => {
 
 <template>
   <section class="hud-mision" aria-label="Estado de la misión">
-    <div class="metrica metrica-oxigeno">
+    <div class="metrica metrica-integridad">
       <div class="metrica-cabecera">
         <span class="metrica-etiqueta">
-          <svg class="icono" :class="nivelOxigeno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2" />
-            <path d="M9.6 4.6A2 2 0 1 1 11 8H2" />
-            <path d="M12.6 19.4A2 2 0 1 0 14 16H2" />
+          <!-- Icono de Escudo para Integridad -->
+          <svg class="icono" :class="nivelIntegridad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
-          Oxígeno
+          Integridad
         </span>
 
         <div class="metrica-valores">
           <span v-if="averias.length > 0" class="badge-averia" title="Averías activas">
             {{ averias.length }} avería{{ averias.length > 1 ? 's' : '' }}
           </span>
-          <strong class="metrica-numero" :class="nivelOxigeno">
-            {{ oxigeno }}%
+          <strong class="metrica-numero" :class="nivelIntegridad">
+            {{ integridad }}%
           </strong>
         </div>
       </div>
 
-      <div
-        class="barra-fondo"
-        role="progressbar"
-        :aria-valuenow="oxigeno"
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <div
-          class="barra-relleno"
-          :class="nivelOxigeno"
-          :style="{ width: `${oxigeno}%` }"
-        ></div>
+      <div class="barra-fondo" role="progressbar" :aria-valuenow="integridad" aria-valuemin="0" aria-valuemax="100">
+        <div class="barra-relleno" :class="nivelIntegridad" :style="{ width: `${integridad}%` }"></div>
       </div>
     </div>
 
@@ -140,116 +129,30 @@ onUnmounted(() => {
   padding: 10px 18px;
   font-family: sans-serif;
 }
-
-.metrica {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.metrica-oxigeno {
-  min-width: 195px;
-}
-
-.metrica-tiempo {
-  min-width: 95px;
-}
-
-.metrica-cabecera {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.metrica-etiqueta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.metrica-valores {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.metrica { display: flex; flex-direction: column; gap: 6px; }
+.metrica-integridad { min-width: 195px; }
+.metrica-tiempo { min-width: 95px; }
+.metrica-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.metrica-etiqueta { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+.metrica-valores { display: flex; align-items: center; gap: 6px; }
 
 .badge-averia {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  border-radius: 999px;
-  padding: 1px 6px;
+  font-size: 0.7rem; font-weight: 600; color: #fbbf24; background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 999px; padding: 1px 6px;
 }
+.metrica-numero { font-size: 0.98rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.reloj-valor { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 
-.metrica-numero {
-  font-size: 0.98rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
+.normal { color: #34d399; }
+.alerta { color: #fbbf24; }
+.critico { color: #f87171; }
 
-.reloj-valor {
-  font-size: 1.15rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
+.barra-fondo { width: 100%; height: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 999px; overflow: hidden; }
+.barra-relleno { height: 100%; border-radius: 999px; transition: width 0.35s ease, background-color 0.25s ease; }
+.barra-relleno.normal { background: #10b981; }
+.barra-relleno.alerta { background: #f59e0b; }
+.barra-relleno.critico { background: #ef4444; }
 
-.normal {
-  color: #34d399;
-}
-
-.alerta {
-  color: #fbbf24;
-}
-
-.critico {
-  color: #f87171;
-}
-
-.barra-fondo {
-  width: 100%;
-  height: 8px;
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.barra-relleno {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.35s ease, background-color 0.25s ease;
-}
-
-.barra-relleno.normal {
-  background: #10b981;
-}
-
-.barra-relleno.alerta {
-  background: #f59e0b;
-}
-
-.barra-relleno.critico {
-  background: #ef4444;
-}
-
-.separador {
-  width: 1px;
-  align-self: stretch;
-  background: #334155;
-}
-
-.icono {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
+.separador { width: 1px; align-self: stretch; background: #334155; }
+.icono { width: 15px; height: 15px; flex-shrink: 0; }
 </style>

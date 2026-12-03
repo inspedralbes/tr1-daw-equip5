@@ -21,19 +21,17 @@ function newRoom({ id, name, mapId, maxPlayers, permanent }) {
     name,
     mapId,
     maxPlayers,
-    permanent,                 // true = sales per defecte (una per mapa), mai s'esborren
-    capitanId: null,           // el posa el primer que hi entra (joinRoom)
-    enMision: false,           // true des que el capità "enlaira"
-    endsAt: null,              // timestamp (ms) de fin de la misión; null hasta que despega
-    ship: null,                // estado de la nave durante la misión: { oxygen }
-    players: new Map(),        // socket.id -> { id, name, color, ready }
-    // structuredClone: cada sala té el SEU estat d'objectes, encara que comparteixin mapa
-    objects: new Map(map.objects.map((o) => [o.id, structuredClone(o)])),
-    introSkips: new Set()      // socket.ids que han votado saltar el vídeo de introducción
+    permanent,                
+    capitanId: null,           
+    enMision: false,           
+    endsAt: null,             
+    ship: null,        
+    players: new Map(),       
+    objects: new Map((map?.objects ?? []).map((o) => [o.id, structuredClone(o)])),
+    introSkips: new Set()     
   }
 }
 
-// Càrrega inicial: una sala permanent per cada JSON de maps/
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
   const map = JSON.parse(readFileSync(new URL(file, dir), 'utf-8'))
   maps.set(map.id, map)
