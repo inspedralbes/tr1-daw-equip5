@@ -112,17 +112,10 @@ function alSalirJugador(payload) {
   }
 }
 
-function alEntrarOtro({ zoneId, id }) {
+function alCambiarZonaOtro({ id, zoneId }) {
   const selfId = user.id || socket.id
   if (id && id !== selfId) {
     players.setZone(id, zoneId)
-  }
-}
-
-function alSalirOtro({ id }) {
-  const selfId = user.id || socket.id
-  if (id && id !== selfId) {
-    players.setZone(id, null)
   }
 }
 
@@ -142,16 +135,14 @@ function pedirAyuda(miembro) {
 onMounted(() => {
   socket.on('room:player-joined', alUnirseJugador)
   socket.on('room:player-left', alSalirJugador)
-  socket.on('zone:member-joined', alEntrarOtro)
-  socket.on('zone:member-left', alSalirOtro)
+  socket.on('room:player-zone', alCambiarZonaOtro)
 })
 
 onUnmounted(() => {
   clearTimeout(timerAviso)
   socket.off('room:player-joined', alUnirseJugador)
   socket.off('room:player-left', alSalirJugador)
-  socket.off('zone:member-joined', alEntrarOtro)
-  socket.off('zone:member-left', alSalirOtro)
+  socket.off('room:player-zone', alCambiarZonaOtro)
 })
 </script>
 

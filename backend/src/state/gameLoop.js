@@ -6,135 +6,72 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const manualesPath = path.join(__dirname, '../maps/averias-manuales.json')
 const MANUALES_DATA = JSON.parse(fs.readFileSync(manualesPath, 'utf-8'))
 const CATALOGO_AVERIAS = MANUALES_DATA.averias || []
-const MANUAL_SPAWNS = MANUALES_DATA.manualSpawns || {}
 
 const TICK_MS = 1000
-const DEFAULT_DURATION_SEC = 300
-const DEFAULT_OXYGEN = 100
-const BASE_O2_DRAIN_PER_SEC = 0.2
+const SURVIVAL_TIME_SEC = 300 // 5 MINUTOS PARA GANAR
+const MAX_INTEGRITY = 100
+const BASE_INTEGRITY_DRAIN = 0.15
 
-const BREAKDOWN_FIRST_DELAY_SEC = 12
-const BREAKDOWN_INTERVAL_MIN_SEC = 22
-const BREAKDOWN_INTERVAL_MAX_SEC = 35
-const MAX_ACTIVE_BREAKDOWNS = 3
-
-const NOMBRES_SALA = {
-  reactor: 'Reactor',
-  puente: 'Puente',
-  'soporte-vital': 'Soporte vital',
-  motores: 'Motores',
-  comunicaciones: 'Comunicaciones',
-  enfermeria: 'Enfermería',
-}
+const BREAKDOWN_FIRST_DELAY_SEC = 10
+const BREAKDOWN_INTERVAL_MIN_SEC = 15
+const BREAKDOWN_INTERVAL_MAX_SEC = 25
 
 const activeLoops = new Map()
 
-function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min
-}
-
-function shuffle(arr) {
-  const copy = [...arr]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
-}
+function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min }
+function shuffle(arr) { const copy = [...arr]; for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]] } return copy }
 
 function generarConfigAleatoria(plantilla) {
   const base = JSON.parse(JSON.stringify(plantilla.config || {}))
+  const nombreSala = plantilla.sala
 
-  if (plantilla.mecanica === 'cables') {
-    return {
-      secretConfig: base,
-      publicConfig: { colores: base.colores },
-      textoManual: null,
-    }
-  }
-
+  if (plantilla.mecanica === 'cables') return { secretConfig: base, publicConfig: { colores: base.colores }, textoManual: `[AUTO] Reconexión visual de cables requerida en ${nombreSala}` }
   if (plantilla.mecanica === 'codigo-numerico') {
     const len = base.longitud || 4
     const pin = Array.from({ length: len }, () => randomInt(0, 9)).join('')
-    return {
-      secretConfig: { ...base, codigoCorrecto: pin },
-      publicConfig: { longitud: len },
-      textoManual: `Código de autorización para ${plantilla.sala}: ${pin}`,
-    }
+    return { secretConfig: { ...base, codigoCorrecto: pin }, publicConfig: { longitud: len }, textoManual: `PIN autorización ${nombreSala}: ${pin}` }
   }
-
   if (plantilla.mecanica === 'secuencia-botones') {
     const orden = shuffle(base.opciones || [])
-    return {
-      secretConfig: { ...base, secuenciaCorrecta: orden },
-      publicConfig: { opciones: base.opciones },
-      textoManual: `Secuencia de reinicio en ${plantilla.sala}: ${orden.join(' -> ')}`,
-    }
+    return { secretConfig: { ...base, secuenciaCorrecta: orden }, publicConfig: { opciones: base.opciones }, textoManual: `Orden de reinicio ${nombreSala}: ${orden.join(' -> ')}` }
   }
-
   if (plantilla.mecanica === 'interruptores') {
-    const estadoCorrecto = {}
-    const detalles = []
-    for (const nombre of base.interruptores || []) {
-      const val = Math.random() >= 0.5
-      estadoCorrecto[nombre] = val
-      detalles.push(`${nombre}: ${val ? 'ON' : 'OFF'}`)
-    }
-    return {
-      secretConfig: { ...base, estadoCorrecto },
-      publicConfig: { interruptores: base.interruptores },
-      textoManual: `Posición de palancas en ${plantilla.sala} — ${detalles.join(' | ')}`,
-    }
+    const estadoCorrecto = {}; const detalles = []
+    for (const nombre of base.interruptores || []) { const val = Math.random() >= 0.5; estadoCorrecto[nombre] = val; detalles.push(`${nombre}:${val ? 'ON' : 'OFF'}`) }
+    return { secretConfig: { ...base, estadoCorrecto }, publicConfig: { interruptores: base.interruptores }, textoManual: `Palancas en ${nombreSala}: ${detalles.join(' | ')}` }
   }
-
   if (plantilla.mecanica === 'sliders') {
-    const controlesConObjetivo = (base.controles || []).map((c) => {
-      const minStep = Math.ceil(c.min / 5)
-      const maxStep = Math.floor(c.max / 5)
-      const objetivo = randomInt(minStep, maxStep) * 5
-      return { ...c, objetivo }
-    })
-    const detalles = controlesConObjetivo.map((c) => `${c.etiqueta}: ${c.objetivo}`)
-    return {
-      secretConfig: { ...base, controles: controlesConObjetivo },
-      publicConfig: {
-        controles: controlesConObjetivo.map(({ id, etiqueta, min, max }) => ({
-          id,
-          etiqueta,
-          min,
-          max,
-        })),
-      },
-      textoManual: `Calibración de ${plantilla.sala} — ${detalles.join(' | ')}`,
-    }
+    const controlesConObjetivo = (base.controles || []).map((c) => { const obj = randomInt(Math.ceil(c.min/5), Math.floor(c.max/5)) * 5; return { ...c, objetivo: obj } })
+    const detalles = controlesConObjetivo.map((c) => `${c.etiqueta}:${c.objetivo}`)
+    return { secretConfig: { ...base, controles: controlesConObjetivo }, publicConfig: { controles: controlesConObjetivo.map(({id,etiqueta,min,max}) => ({id,etiqueta,min,max})) }, textoManual: `Calibración ${nombreSala}: ${detalles.join(' | ')}` }
   }
-
+  if (plantilla.mecanica === 'diales') {
+    const diales = base.diales || ['Dial A', 'Dial B', 'Dial C']
+    const correctos = diales.map(() => randomInt(0, 3) * 90)
+    const det = diales.map((d, i) => `${d}=${correctos[i]}º`)
+    return { secretConfig: { correctos }, publicConfig: { diales }, textoManual: `Diales en ${nombreSala}: ${det.join(', ')}` }
+  }
+  if (plantilla.mecanica === 'patron') {
+    const indices = shuffle([0,1,2,3,4,5,6,7,8]).slice(0, 4).sort()
+    return { secretConfig: { indicesCorrectos: indices }, publicConfig: { celdas: 9 }, textoManual: `Matriz en ${nombreSala}. Nodos activos: ${indices.map(i=>i+1).join(', ')}` }
+  }
+  if (plantilla.mecanica === 'simbolos') {
+    const todos = ['Δ', 'Ψ', 'Ω', 'Σ', 'Φ', 'Θ', 'Λ', 'Γ']
+    const correctos = shuffle(todos).slice(0, 3)
+    return { secretConfig: { correctos }, publicConfig: { opciones: todos.slice(0, 6) }, textoManual: `Runas en ${nombreSala}: ${correctos.join(' -> ')}` }
+  }
   return { secretConfig: base, publicConfig: base, textoManual: null }
-}
-
-function elegirSpawnManual(averiaZoneId) {
-  // Ahora el manual aparece siempre en la misma sala que la avería
-  const puntos = MANUAL_SPAWNS[averiaZoneId] || []
-  if (puntos.length === 0) return null
-
-  const punto = puntos[Math.floor(Math.random() * puntos.length)]
-
-  return {
-    spawnId: punto.id,
-    zoneId: averiaZoneId,
-    salaNombre: NOMBRES_SALA[averiaZoneId] || averiaZoneId,
-    x: punto.x,
-    y: punto.y,
-    label: punto.label,
-  }
 }
 
 export function initMissionState(room, options = {}) {
   room.mission = {
     status: 'playing',
-    timeRemaining: options.durationSec ?? DEFAULT_DURATION_SEC,
-    oxygen: options.initialOxygen ?? DEFAULT_OXYGEN,
+    timeRemaining: options.durationSec ?? SURVIVAL_TIME_SEC,
+    integrity: MAX_INTEGRITY, // Empieza al 100%
     averias: [],
+    manualLog: [], 
+    operador: null, // Solo puede haber un operador a la vez
+    swapRequest: null,
     nextBreakdownIn: options.firstBreakdownSec ?? BREAKDOWN_FIRST_DELAY_SEC,
     endReason: null,
     startedAt: Date.now(),
@@ -147,40 +84,22 @@ export function buildShipStatePayload(room) {
   return {
     status: m.status,
     timeRemaining: m.timeRemaining,
-    oxygen: Math.round(m.oxygen),
-    oxygenExact: m.oxygen,
-    averias: m.averias.map((a) => ({
-      id: a.id,
-      zoneId: a.zoneId,
-      nombre: a.nombre,
-      tipo: a.tipo,
-      mecanica: a.mecanica,
-      requiresManual: a.mecanica !== 'cables',
-      manualNote: a.manualNote,
-      readers: [...a.readers],
-      createdAt: a.createdAt,
-    })),
+    integrity: Math.round(m.integrity),
+    integrityExact: m.integrity,
+    averias: m.averias.map((a) => ({ id: a.id, zoneId: a.zoneId, nombre: a.nombre, tipo: a.tipo, mecanica: a.mecanica, createdAt: a.createdAt })),
     averiasActivas: m.averias.length,
+    operador: m.operador,
+    swapRequest: m.swapRequest,
     ts: Date.now(),
   }
 }
 
-export function buildPanelPayload(averia, playerId = null) {
+export function buildPanelPayload(averia) {
   if (!averia) return null
-  const isBlocked = playerId ? averia.readers.has(playerId) : false
-
   return {
-    id: averia.id,
-    zoneId: averia.zoneId,
-    sala: averia.nombre,
-    titulo: averia.tipo,
-    mecanica: averia.mecanica,
-    descripcion: averia.descripcion,
-    config: averia.publicConfig,
-    lockedForUser: isBlocked,
-    lockReason: isBlocked
-      ? 'Has leído el manual técnico de esta avería. Pide ayuda a un compañero y guíale por videollamada o chat para que la repare.'
-      : null,
+    id: averia.id, zoneId: averia.zoneId, sala: averia.nombre, titulo: averia.tipo, mecanica: averia.mecanica, descripcion: averia.descripcion, config: averia.publicConfig,
+    lockedForUser: false, // ELIMINADO EL BLOQUEO: El operador puede reparar libremente
+    lockReason: null,
   }
 }
 
@@ -188,36 +107,29 @@ export function getBreakdownInZone(room, zoneId) {
   return room?.mission?.averias?.find((a) => a.zoneId === zoneId) ?? null
 }
 
-export function readManualNote(io, room, playerId, noteSpawnId) {
+export function readManualNote(io, room, playerId) {
   const m = room?.mission
   if (!m) return { ok: false, message: 'Misión no activa.' }
 
-  const averia = m.averias.find((a) => a.manualNote?.spawnId === noteSpawnId)
-  if (!averia) {
-    return { ok: false, message: 'Este manual ya no está activo.' }
+  if (m.operador && m.operador !== playerId) {
+    return { ok: false, message: 'La consola ya está siendo usada.' }
   }
 
-  averia.readers.add(playerId)
+  m.operador = playerId
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
-
-  return {
-    ok: true,
-    note: {
-      spawnId: noteSpawnId,
-      averiaId: averia.id,
-      salaAfectada: averia.nombre,
-      tituloAveria: averia.tipo,
-      instrucciones: averia.textoManual,
-    },
-  }
+  return { ok: true, log: m.manualLog }
 }
 
 export function triggerRandomBreakdown(io, room) {
   const m = room?.mission
   if (!m || m.status !== 'playing') return null
-  if (m.averias.length >= MAX_ACTIVE_BREAKDOWNS) return null
+  
+  // LÍMITE EXACTO: Jugadores - 1 (con un mínimo de 1 para que el juego no se pare si estás solo probando)
+  const activePlayers = Math.max(1, room.players.size)
+  const maxActiveBreakdowns = Math.max(1, activePlayers - 1)
+  
+  if (m.averias.length >= maxActiveBreakdowns) return null
 
-  // Filtra para que NUNCA hayan 2 averías en la misma sala simultáneamente
   const zonasOcupadas = new Set(m.averias.map((a) => a.zoneId))
   const disponibles = CATALOGO_AVERIAS.filter((a) => !zonasOcupadas.has(a.zoneId))
   if (disponibles.length === 0) return null
@@ -225,106 +137,57 @@ export function triggerRandomBreakdown(io, room) {
   const plantilla = disponibles[Math.floor(Math.random() * disponibles.length)]
   const { secretConfig, publicConfig, textoManual } = generarConfigAleatoria(plantilla)
   
-  // Genera el manual en la misma sala que la avería
-  const manualNote =
-    plantilla.mecanica === 'cables' ? null : elegirSpawnManual(plantilla.zoneId)
-
   const averia = {
     id: `${plantilla.id}-${Date.now()}`,
-    templateId: plantilla.id,
-    zoneId: plantilla.zoneId,
-    nombre: plantilla.sala,
-    tipo: plantilla.titulo,
-    mecanica: plantilla.mecanica,
-    descripcion: plantilla.descripcion,
-    textoManual,
-    manualNote,
-    readers: new Set(),
+    templateId: plantilla.id, zoneId: plantilla.zoneId, nombre: plantilla.sala, tipo: plantilla.titulo, mecanica: plantilla.mecanica, descripcion: plantilla.descripcion, textoManual,
     drenajeOxigenoExtra: plantilla.drenajeOxigenoExtra ?? 0.35,
-    config: secretConfig,
-    publicConfig,
-    createdAt: Date.now(),
+    config: secretConfig, publicConfig, createdAt: Date.now(),
   }
 
   m.averias.push(averia)
-
-  io.to(room.id).emit('server:breakdown', {
-    averia: {
-      id: averia.id,
-      zoneId: averia.zoneId,
-      nombre: averia.nombre,
-      tipo: averia.tipo,
-      manualNote: averia.manualNote,
-      createdAt: averia.createdAt,
-    },
+  
+  m.manualLog.unshift({
+    id: averia.id, sala: averia.nombre, titulo: averia.tipo, instrucciones: averia.textoManual, resolved: false, timestamp: Date.now()
   })
+
+  io.to(room.id).emit('server:breakdown', { averia: { id: averia.id, zoneId: averia.zoneId, nombre: averia.nombre, tipo: averia.tipo, createdAt: averia.createdAt } })
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
+  
+  if (m.operador) io.to(m.operador).emit('server:manualUpdate', m.manualLog)
   
   return averia
 }
 
 export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
+  const m = room?.mission
   const averia = getBreakdownInZone(room, zoneId)
   if (!averia) return { ok: false, message: 'No hay ninguna avería activa en esta sala.' }
 
-  // Bloqueo: si leyó la respuesta, no le dejamos aplicar la reparación
-  if (averia.readers.has(playerId)) {
-    return {
-      ok: false,
-      message: 'Acceso denegado: ya consultaste el manual. Guía a un compañero para que lo repare.',
-    }
-  }
+  // ELIMINADO EL BLOQUEO: Cualquiera puede validar un intento, incluido el Operador
 
   let resuelta = false
   const cfg = averia.config
 
   switch (averia.mecanica) {
-    case 'cables': {
-      const esperadas = cfg.conexionesCorrectas || {}
-      resuelta = Object.entries(esperadas).every(
-        ([izq, der]) => respuesta?.[izq] === der
-      )
-      break
-    }
-    case 'secuencia-botones': {
-      const esperada = cfg.secuenciaCorrecta || []
-      resuelta =
-        Array.isArray(respuesta) &&
-        respuesta.length === esperada.length &&
-        esperada.every((paso, idx) => respuesta[idx] === paso)
-      break
-    }
-    case 'codigo-numerico': {
-      resuelta = String(respuesta ?? '').trim() === String(cfg.codigoCorrecto)
-      break
-    }
-    case 'interruptores': {
-      const esperado = cfg.estadoCorrecto || {}
-      resuelta = Object.entries(esperado).every(
-        ([nombre, valor]) => Boolean(respuesta?.[nombre]) === Boolean(valor)
-      )
-      break
-    }
-    case 'sliders': {
-      const controles = cfg.controles || []
-      resuelta = controles.every((c) => {
-        const val = Number(respuesta?.[c.id])
-        return Number.isFinite(val) && Math.abs(val - c.objetivo) <= (c.tolerancia ?? 3)
-      })
-      break
-    }
+    case 'cables': { resuelta = Object.entries(cfg.conexionesCorrectas || {}).every(([izq, der]) => respuesta?.[izq] === der); break }
+    case 'secuencia-botones': { resuelta = Array.isArray(respuesta) && respuesta.length === (cfg.secuenciaCorrecta?.length || 0) && cfg.secuenciaCorrecta.every((paso, idx) => respuesta[idx] === paso); break }
+    case 'codigo-numerico': { resuelta = String(respuesta ?? '').trim() === String(cfg.codigoCorrecto); break }
+    case 'interruptores': { resuelta = Object.entries(cfg.estadoCorrecto || {}).every(([nombre, valor]) => Boolean(respuesta?.[nombre]) === Boolean(valor)); break }
+    case 'sliders': { resuelta = (cfg.controles || []).every((c) => { const val = Number(respuesta?.[c.id]); return Number.isFinite(val) && Math.abs(val - c.objetivo) <= (c.tolerancia ?? 3) }); break }
+    case 'diales': { resuelta = Array.isArray(respuesta) && (cfg.correctos || []).every((ang, idx) => respuesta[idx] % 360 === ang % 360); break }
+    case 'patron': { const esp = cfg.indicesCorrectos || []; resuelta = Array.isArray(respuesta) && respuesta.length === esp.length && esp.every(i => respuesta.includes(i)); break }
+    case 'simbolos': { const esp = cfg.correctos || []; resuelta = Array.isArray(respuesta) && respuesta.length === esp.length && esp.every((sym, idx) => respuesta[idx] === sym); break }
   }
 
-  if (!resuelta) {
-    return { ok: false, message: 'Configuración incorrecta. Pide los datos exactos del manual.' }
-  }
+  if (!resuelta) return { ok: false, message: 'Error crítico. Parámetros incorrectos.' }
 
-  room.mission.averias = room.mission.averias.filter((a) => a.id !== averia.id)
+  m.averias = m.averias.filter((a) => a.id !== averia.id)
+  const logItem = m.manualLog.find(l => l.id === averia.id)
+  if (logItem) logItem.resolved = true
+
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
-  io.to(room.id).emit('server:breakdownResolved', {
-    zoneId: averia.zoneId,
-    nombre: averia.nombre,
-  })
+  io.to(room.id).emit('server:breakdownResolved', { zoneId: averia.zoneId, nombre: averia.nombre })
+  if (m.operador) io.to(m.operador).emit('server:manualUpdate', m.manualLog)
 
   return { ok: true, message: `${averia.nombre} reparado correctamente.` }
 }
@@ -332,49 +195,45 @@ export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
 export function startRoomLoop(io, room, onGameOver) {
   if (!room?.id) return
   stopRoomLoop(room.id)
-
-  if (!room.mission || room.mission.status !== 'playing') {
-    initMissionState(room)
-  }
+  if (!room.mission || room.mission.status !== 'playing') initMissionState(room)
 
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
 
   const intervalId = setInterval(() => {
     const mission = room.mission
-
-    if (!mission || mission.status !== 'playing' || room.players.size === 0) {
-      stopRoomLoop(room.id)
-      return
-    }
+    if (!mission || mission.status !== 'playing' || room.players.size === 0) return stopRoomLoop(room.id)
 
     mission.timeRemaining = Math.max(0, mission.timeRemaining - 1)
+    
+    // CONDICIÓN DE VICTORIA: Si aguantan 5 minutos
+    if (mission.timeRemaining <= 0) {
+      return finishRoomLoop(io, room, 'won', 'survived', onGameOver)
+    }
 
     mission.nextBreakdownIn -= 1
     if (mission.nextBreakdownIn <= 0) {
       triggerRandomBreakdown(io, room)
-      mission.nextBreakdownIn = randomInt(
-        BREAKDOWN_INTERVAL_MIN_SEC,
-        BREAKDOWN_INTERVAL_MAX_SEC
-      )
+      mission.nextBreakdownIn = randomInt(BREAKDOWN_INTERVAL_MIN_SEC, BREAKDOWN_INTERVAL_MAX_SEC)
     }
 
-    const drainExtra = mission.averias.reduce(
-      (acc, a) => acc + (a.drenajeOxigenoExtra ?? 0.35),
-      0
-    )
-    const drain = BASE_O2_DRAIN_PER_SEC + drainExtra
-    mission.oxygen = Math.max(0, Number((mission.oxygen - drain).toFixed(2)))
+    // DRENAJE DE INTEGRIDAD POR AVERÍAS ACTIVAS
+    let drain = 0
+    if (mission.averias.length > 0) {
+      const extraDrain = mission.averias.reduce((acc, a) => {
+        const secs = (Date.now() - a.createdAt) / 1000
+        const multiplier = 1 + Math.floor(secs / 20) * 0.75 // Se multiplica un 75% extra por cada 20s ignorada
+        return acc + ((a.drenajeOxigenoExtra || 0.35) * multiplier)
+      }, 0)
+      
+      const caosMultiplier = 1 + (mission.averias.length * 0.2)
+      drain = (BASE_INTEGRITY_DRAIN + extraDrain) * caosMultiplier
+    }
+    mission.integrity = Math.max(0, Number((mission.integrity - drain).toFixed(2)))
 
     io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
 
-    if (mission.oxygen <= 0) {
-      finishRoomLoop(io, room, 'lost', 'no_oxygen', onGameOver)
-      return
-    }
-
-    if (mission.timeRemaining <= 0) {
-      finishRoomLoop(io, room, 'lost', 'timeout', onGameOver)
-    }
+    // CONDICIÓN DE DERROTA: La integridad baja al 0%
+    if (mission.integrity <= 0) return finishRoomLoop(io, room, 'lost', 'ship_destroyed', onGameOver)
   }, TICK_MS)
 
   activeLoops.set(room.id, intervalId)
@@ -383,30 +242,12 @@ export function startRoomLoop(io, room, onGameOver) {
 export function finishRoomLoop(io, room, status, reason, onGameOver) {
   stopRoomLoop(room?.id)
   if (!room?.mission) return
-
-  room.mission.status = status
-  room.mission.endReason = reason
-  room.status = 'finished'
-
-  const payload = {
-    status,
-    reason,
-    timeRemaining: room.mission.timeRemaining,
-    oxygen: Math.round(room.mission.oxygen),
-  }
-
+  room.mission.status = status; room.mission.endReason = reason; room.status = 'finished'
+  const payload = { status, reason, timeRemaining: room.mission.timeRemaining, integrity: Math.round(room.mission.integrity) }
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
   io.to(room.id).emit('game:ended', payload)
-
-  if (typeof onGameOver === 'function') {
-    onGameOver(room, payload)
-  }
+  if (typeof onGameOver === 'function') onGameOver(room, payload)
 }
-
 export function stopRoomLoop(roomId) {
-  const intervalId = activeLoops.get(roomId)
-  if (intervalId) {
-    clearInterval(intervalId)
-    activeLoops.delete(roomId)
-  }
+  const intervalId = activeLoops.get(roomId); if (intervalId) { clearInterval(intervalId); activeLoops.delete(roomId) }
 }

@@ -20,13 +20,13 @@ export function salirDeZona(socket, room, jugador) {
 
   const canal = canalDeZona(room.id, jugador.groupId);
   socket.leave(canal);
-  const eraIntercom = jugador.groupId === "intercom"; // antes de borrar groupId
+  const eraIntercom = jugador.groupId === "intercom";
   jugador.zoneId = null;
   jugador.groupId = null;
 
   socket.emit("zone:left", { zoneId });
   socket.to(canal).emit("zone:member-left", { zoneId, id: jugador.id });
-  if (eraIntercom) avisarIntercom(socket, room); // ya sin él (#91)
+  if (eraIntercom) avisarIntercom(socket, room);
 }
 
 export function actualizarZona(socket, room, jugador) {
@@ -37,7 +37,11 @@ export function actualizarZona(socket, room, jugador) {
   if (nueva === anterior) return;
 
   salirDeZona(socket, room, jugador);
-  if (!zona) return;
+
+  // Cambio añadido por tu compañero para actualizar la zona a toda la sala
+  socket.to(room.id).emit("room:player-zone", { id: jugador.id, zoneId: nueva });
+
+  if (!zona) return; // Ahora está en un pasillo
 
   const grupo = grupoDeZona(zona);
   const canal = canalDeZona(room.id, grupo);
@@ -56,9 +60,6 @@ export function actualizarZona(socket, room, jugador) {
     name: zona.name,
     members: miembros,
   });
-
-
-
 
   socket.to(canal).emit("zone:member-joined", {
     zoneId: zona.id,

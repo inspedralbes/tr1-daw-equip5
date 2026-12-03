@@ -30,7 +30,7 @@ function embarcar() {
   tocado.value = true
   if (!esValido.value) return // por si acaso
 
-    user.name = nombreLimpio.value
+  user.name = nombreLimpio.value
   user.color = color.value
 
   if (socket.connected) {
@@ -55,15 +55,8 @@ function embarcar() {
 
       <p>Color del traje</p>
       <div class="colores">
-        <button
-          v-for="c in colores"
-          :key="c"
-          type="button"
-          class="color"
-          :class="{ elegido: c === color }"
-          :style="{ background: c }"
-          @click="color = c"
-        ></button>
+        <button v-for="c in colores" :key="c" type="button" class="color" :class="{ elegido: c === color }"
+          :style="{ background: c }" @click="color = c"></button>
       </div>
 
       <div class="avatar" :style="{ background: color }"></div>
@@ -78,10 +71,12 @@ function embarcar() {
 .error {
   color: #d64545;
 }
+
 .colores {
   display: flex;
   gap: 12px;
 }
+
 .color {
   width: 36px;
   height: 36px;
@@ -89,15 +84,18 @@ function embarcar() {
   border: 2px solid #333;
   cursor: pointer;
 }
+
 .elegido {
   border-width: 4px;
   transform: scale(1.15);
 }
+
 .avatar {
   width: 48px;
   height: 48px;
   border-radius: 50%;
 }
+
 button[type='submit']:disabled {
   opacity: 0.5;
   cursor: not-allowed;
