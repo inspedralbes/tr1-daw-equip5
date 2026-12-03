@@ -19,7 +19,7 @@ Aplicación web multijugador en tiempo real. Sois la tripulación de una nave av
 
 ## URL de producció
 
-* _Encara no disponible_
+* https://alertaroja.daw.inspedralbes.cat/
 
 ## Estat
 
