@@ -42,7 +42,6 @@ function shuffle(arr) {
   return copy
 }
 
-
 function generarConfigAleatoria(plantilla) {
   const base = JSON.parse(JSON.stringify(plantilla.config || {}))
 
@@ -113,34 +112,21 @@ function generarConfigAleatoria(plantilla) {
   return { secretConfig: base, publicConfig: base, textoManual: null }
 }
 
+function elegirSpawnManual(averiaZoneId) {
+  // Ahora el manual aparece siempre en la misma sala que la avería
+  const puntos = MANUAL_SPAWNS[averiaZoneId] || []
+  if (puntos.length === 0) return null
 
-function elegirSpawnManual(averiaZoneId, averiasActivas) {
-  const spawnsOcupados = new Set(
-    averiasActivas.map((a) => a.manualNote?.spawnId).filter(Boolean)
-  )
+  const punto = puntos[Math.floor(Math.random() * puntos.length)]
 
-  const salasCandidatas = Object.keys(MANUAL_SPAWNS).filter(
-    (z) => z !== averiaZoneId
-  )
-  const candidatos = []
-
-  for (const zId of salasCandidatas) {
-    for (const punto of MANUAL_SPAWNS[zId] || []) {
-      if (!spawnsOcupados.has(punto.id)) {
-        candidatos.push({
-          spawnId: punto.id,
-          zoneId: zId,
-          salaNombre: NOMBRES_SALA[zId] || zId,
-          x: punto.x,
-          y: punto.y,
-          label: punto.label,
-        })
-      }
-    }
+  return {
+    spawnId: punto.id,
+    zoneId: averiaZoneId,
+    salaNombre: NOMBRES_SALA[averiaZoneId] || averiaZoneId,
+    x: punto.x,
+    y: punto.y,
+    label: punto.label,
   }
-
-  if (candidatos.length === 0) return null
-  return candidatos[Math.floor(Math.random() * candidatos.length)]
 }
 
 export function initMissionState(room, options = {}) {
@@ -170,8 +156,8 @@ export function buildShipStatePayload(room) {
       tipo: a.tipo,
       mecanica: a.mecanica,
       requiresManual: a.mecanica !== 'cables',
-      manualNote: a.manualNote, // { spawnId, zoneId, salaNombre, x, y, label }
-      readers: [...a.readers], // IDs de los jugadores que ya leyeron la nota y tienen bloqueo
+      manualNote: a.manualNote,
+      readers: [...a.readers],
       createdAt: a.createdAt,
     })),
     averiasActivas: m.averias.length,
@@ -202,7 +188,6 @@ export function getBreakdownInZone(room, zoneId) {
   return room?.mission?.averias?.find((a) => a.zoneId === zoneId) ?? null
 }
 
-
 export function readManualNote(io, room, playerId, noteSpawnId) {
   const m = room?.mission
   if (!m) return { ok: false, message: 'Misión no activa.' }
@@ -213,7 +198,6 @@ export function readManualNote(io, room, playerId, noteSpawnId) {
   }
 
   averia.readers.add(playerId)
-
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
 
   return {
@@ -233,14 +217,17 @@ export function triggerRandomBreakdown(io, room) {
   if (!m || m.status !== 'playing') return null
   if (m.averias.length >= MAX_ACTIVE_BREAKDOWNS) return null
 
+  // Filtra para que NUNCA hayan 2 averías en la misma sala simultáneamente
   const zonasOcupadas = new Set(m.averias.map((a) => a.zoneId))
   const disponibles = CATALOGO_AVERIAS.filter((a) => !zonasOcupadas.has(a.zoneId))
   if (disponibles.length === 0) return null
 
   const plantilla = disponibles[Math.floor(Math.random() * disponibles.length)]
   const { secretConfig, publicConfig, textoManual } = generarConfigAleatoria(plantilla)
+  
+  // Genera el manual en la misma sala que la avería
   const manualNote =
-    plantilla.mecanica === 'cables' ? null : elegirSpawnManual(plantilla.zoneId, m.averias)
+    plantilla.mecanica === 'cables' ? null : elegirSpawnManual(plantilla.zoneId)
 
   const averia = {
     id: `${plantilla.id}-${Date.now()}`,
@@ -272,16 +259,7 @@ export function triggerRandomBreakdown(io, room) {
     },
   })
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
-
-  for (const [playerSocketId, player] of room.players.entries()) {
-    if (player.zoneId === averia.zoneId) {
-      io.to(playerSocketId).emit(
-        'server:panelData',
-        buildPanelPayload(averia, playerSocketId)
-      )
-    }
-  }
-
+  
   return averia
 }
 
@@ -289,6 +267,7 @@ export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
   const averia = getBreakdownInZone(room, zoneId)
   if (!averia) return { ok: false, message: 'No hay ninguna avería activa en esta sala.' }
 
+  // Bloqueo: si leyó la respuesta, no le dejamos aplicar la reparación
   if (averia.readers.has(playerId)) {
     return {
       ok: false,

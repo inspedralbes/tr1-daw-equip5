@@ -4,6 +4,8 @@ import {
   buildShipStatePayload,
   validateRepairAttempt,
   readManualNote,
+  getBreakdownInZone, 
+  buildPanelPayload  
 } from "../state/gameLoop.js";
 
 export function avisarSalida(io, roomId, socketId) {
@@ -51,6 +53,17 @@ export function registerRoomHandlers(io, socket) {
 
     socket.to(room.id).emit("room:player-joined", { player: yo });
     actualizarZona(socket, room, yo);
+  });
+
+  socket.on("client:requestPanel", () => {
+    const room = getRoomOfPlayer(socket.id);
+    const yo = room?.players.get(socket.id);
+    if (!room || !yo) return;
+
+    const averia = getBreakdownInZone(room, yo.zoneId);
+    if (averia) {
+      socket.emit("server:panelData", buildPanelPayload(averia, socket.id));
+    }
   });
 
   socket.on("client:readManual", (payload, cb) => {

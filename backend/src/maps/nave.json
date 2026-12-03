@@ -100,17 +100,12 @@
     }
   ],
   "consoles": [
-    {
-      "id": "consola-reactor",
-      "roomZone": "reactor"
-    },
-    {
-      "id": "consola-soporte-vital",
-      "roomZone": "soporte-vital"
-    },
-    {
-      "id": "consola-motores",
-      "roomZone": "motores"
-    }
-  ]
+      { "id": "consola-reactor", "roomZone": "reactor" },
+      { "id": "consola-puente", "roomZone": "puente" },
+      { "id": "consola-soporte-vital", "roomZone": "soporte-vital" },
+      { "id": "consola-motores", "roomZone": "motores" },
+      { "id": "consola-comunicaciones", "roomZone": "comunicaciones" },
+      { "id": "consola-enfermeria", "roomZone": "enfermeria" }
+    ]
 }
+

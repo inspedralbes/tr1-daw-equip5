@@ -59,10 +59,6 @@ export function actualizarZona(socket, room, jugador) {
 
 
 
-  const averiaActiva = getBreakdownInZone(room, zona.id);
-  if (averiaActiva) {
-    socket.emit("server:panelData", buildPanelPayload(averiaActiva, socket.id));
-  }
 
   socket.to(canal).emit("zone:member-joined", {
     zoneId: zona.id,
