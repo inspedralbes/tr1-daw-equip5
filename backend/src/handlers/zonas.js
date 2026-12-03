@@ -40,6 +40,9 @@ export function actualizarZona(socket, room, jugador) {
   if (nueva === anterior) return; // solo se avisa cuando CAMBIA
 
   salirDeZona(socket, room, jugador);
+
+  socket.to(room.id).emit("room:player-zone", { id: jugador.id, zoneId: nueva });
+
   if (!zona) return; // ahora está en un pasillo
 
   const grupo = grupoDeZona(zona);
@@ -67,3 +70,4 @@ export function actualizarZona(socket, room, jugador) {
   });
   if (grupo === "intercom") avisarIntercom(socket, room);
 }
+
