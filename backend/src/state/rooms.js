@@ -32,8 +32,10 @@ function newRoom({ id, name, mapId, maxPlayers, permanent }) {
   }
 }
 
+// una sala fantasma con id/name/maxPlayers undefined.
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
   const map = JSON.parse(readFileSync(new URL(file, dir), 'utf-8'))
+  if (!map.id) continue
   maps.set(map.id, map)
   rooms.set(
     map.id,
@@ -45,7 +47,11 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
 export const getRoom = (id) => rooms.get(id)
 export const getRooms = () => rooms.values()
 export const getMap = (mapId) => maps.get(mapId)
-export const getRoomOfPlayer = (socketId) => rooms.get(jugadorEnNave.get(socketId))
+// jugadorEnNave.get() devuelve undefined si el socket no está en ninguna sala,
+// y rooms.get(undefined) NO es undefined si alguna sala llegó a registrarse
+// con id undefined (ver filtro de arriba): por eso se comprueba con has().
+export const getRoomOfPlayer = (socketId) =>
+  jugadorEnNave.has(socketId) ? rooms.get(jugadorEnNave.get(socketId)) : undefined
 
 // Els jugadors es guarden com a Map (per poder afegir/treure per socket.id),
 // però Socket.IO no sap enviar un Map: per això es converteix a array aquí.
