@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
 import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import CrewPanel from '@/components/CrewPanel.vue'
@@ -27,6 +27,7 @@ const errorReparacion = ref('')
 const enIntercom = ref(0)
 
 const estadoPartida = ref(null) // 'won' o 'lost'
+const datosFin = ref(null) // payload de game:ended (integridad y tiempo finales)
 
 const averiasGlobales = computed(() => shipStateGlobal.value.averias || [])
 const averiaEnMiSala = computed(() => averiasGlobales.value.find((a) => a.zoneId === user.zoneId))
@@ -64,10 +65,25 @@ function alPulsarTeclaNave(e) {
   }
 }
 
-function alCambiarIntercom({ members = [] } = {}) { enIntercom.value = members.length }
-function alEntrarZona({ zoneId, name }) { user.setZone(zoneId); zonaActual.value = name ?? zoneId }
+// Victoria (sobrevivir) o derrota (nave destruida)
+function alTerminarPartida(payload) {
+  estadoPartida.value = payload?.status ?? null
+  datosFin.value = payload ?? null
+}
+
+function alCambiarIntercom({ members = [] } = {}) {
+  enIntercom.value = members.length
+}
+function alEntrarZona({ zoneId, name }) {
+  user.setZone(zoneId)
+  zonaActual.value = name ?? zoneId
+}
 function alSalirZona({ zoneId }) {
-  if (user.zoneId === zoneId) { user.setZone(null); zonaActual.value = ''; panelActual.value = null }
+  if (user.zoneId === zoneId) {
+    user.setZone(null)
+    zonaActual.value = ''
+    panelActual.value = null
+  }
 }
 
 onMounted(() => {
@@ -78,95 +94,320 @@ onMounted(() => {
   socket.on('zone:entered', alEntrarZona)
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
-  
-  // Manejo de Victoria (Sobrevivir) y Derrota (Nave Destruida)
-  socket.on('game:ended', (payload) => {
-    estadoPartida.value = payload.status
-  })
-  
+  socket.on('game:ended', alTerminarPartida)
+
   window.addEventListener('keydown', alPulsarTeclaNave)
   bus.on('interact:console', pedirPanelConsola)
 })
 
 onBeforeUnmount(() => {
-  detenerMovimiento(); detenerWebRTC()
+  detenerMovimiento()
+  detenerWebRTC()
   socket.off('server:shipState', alRecibirShipState)
   socket.off('server:panelData', alRecibirPanel)
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
+  socket.off('game:ended', alTerminarPartida)
   window.removeEventListener('keydown', alPulsarTeclaNave)
   bus.off('interact:console', pedirPanelConsola)
 })
 </script>
 
 <template>
-  <div class="vista-nave">
+  <div class="nave">
     <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
 
-    <!-- PANTALLA FIN DE PARTIDA -->
-    <div v-if="estadoPartida === 'won'" class="pantalla-fin victoria">
-      <h1>¡SUPERVIVENCIA COMPLETADA!</h1>
-      <p>5 minutos de infierno, pero la nave sigue entera.</p>
-    </div>
-    <div v-else-if="estadoPartida === 'lost'" class="pantalla-fin derrota">
-      <h1>INTEGRIDAD CRÍTICA 0%</h1>
-      <p>La nave ha sido destruida.</p>
-    </div>
-    
-    <div class="barra-superior-hud">
-      <ZonaFeedback />
+    <!-- ===== Estado de misión: integridad · tiempo · averías ===== -->
+    <header class="nave-estado" aria-label="Estado de la misión">
       <MissionHud />
-    </div>
+      <AlarmPanel />
+    </header>
 
-    <AlarmPanel />
+    <!-- ===== Mapa de la nave ===== -->
+    <main class="nave-mapa">
+      <PlazaCanvas />
+    </main>
+
+    <!-- ===== Lateral: tripulación y comunicaciones ===== -->
+    <aside class="nave-lateral" aria-label="Tripulación y comunicaciones">
+      <CrewPanel />
+
+      <section class="panel comunicaciones" aria-labelledby="titulo-comunicaciones">
+        <div class="panel-cabecera">
+          <h2 id="titulo-comunicaciones" class="panel-titulo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+              <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+              <circle cx="12" cy="12" r="2" />
+              <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+              <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+            </svg>
+            Comunicaciones
+          </h2>
+          <span v-if="enIntercom > 0" class="insignia insignia-cian" role="status">
+            Intercom: {{ enIntercom }} conectado{{ enIntercom > 1 ? 's' : '' }}
+          </span>
+        </div>
+        <VideoPanel />
+      </section>
+    </aside>
+
+    <!-- ===== Sala actual · Interacción disponible ===== -->
+    <footer class="nave-barra" aria-label="Sala actual e interacciones">
+      <ZonaFeedback />
+      <div id="interacciones-nave" class="interacciones">
+        <Transition name="aparecer">
+          <button
+            v-if="averiaEnMiSala && !panelActual"
+            type="button"
+            class="btn btn-accion"
+            @click="pedirPanelConsola"
+          >
+            <kbd class="tecla-atajo">E</kbd>
+            Reparar la consola de esta sala
+          </button>
+        </Transition>
+      </div>
+    </footer>
+
+    <!-- Modales y avisos (se pintan por encima; los avisos van a la barra inferior) -->
     <ManualNoteModal :ship-state="shipStateGlobal" />
-
-    <RepairPanel 
-      v-if="panelActual" :panel="panelActual" :error-msg="errorReparacion"
-      @close="panelActual = null" @attempt="alIntentarReparar" 
+    <RepairPanel
+      v-if="panelActual"
+      :panel="panelActual"
+      :error-msg="errorReparacion"
+      @close="panelActual = null"
+      @attempt="alIntentarReparar"
     />
 
-    <Transition name="fade" mode="out-in">
-      <button v-if="averiaEnMiSala && !panelActual" class="prompt-interaccion" @click="pedirPanelConsola">
-        <span class="tecla-e">E</span> Reparar Consola
-      </button>
-    </Transition>
-
-    <main style="display: flex; gap: 20px; padding: 20px; font-family: sans-serif">
-      <PlazaCanvas />
-      <CrewPanel />
-      <aside style="min-width: 260px; background: #1e293b; color: white; padding: 16px; border-radius: 10px;">
-        <p style="margin-bottom: 10px"><strong>Estás en:</strong> {{ zonaActual || 'Pasillo' }}</p>
-        <p v-if="enIntercom > 0" style="margin-bottom: 10px"><strong>Intercom:</strong> {{ enIntercom }} conectado(s)</p>
-        <VideoPanel />
-      </aside>
-    </main>
+    <!-- ===== Fin de partida ===== -->
+    <div
+      v-if="estadoPartida === 'won' || estadoPartida === 'lost'"
+      class="fin"
+      :class="estadoPartida === 'won' ? 'fin-victoria' : 'fin-derrota'"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="fin-titulo"
+      aria-describedby="fin-texto"
+    >
+      <section class="fin-panel">
+        <p class="etiqueta-consola">Informe de misión</p>
+        <template v-if="estadoPartida === 'won'">
+          <h1 id="fin-titulo">¡Supervivencia completada!</h1>
+          <p id="fin-texto">5 minutos de infierno, pero la nave sigue entera.</p>
+        </template>
+        <template v-else>
+          <h1 id="fin-titulo">Integridad crítica: 0 %</h1>
+          <p id="fin-texto">La nave ha sido destruida.</p>
+        </template>
+        <dl v-if="typeof datosFin?.integrity === 'number'" class="fin-datos">
+          <div>
+            <dt class="etiqueta-consola">Integridad final</dt>
+            <dd>{{ datosFin.integrity }} %</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.vista-nave { width: 100vw; margin-left: calc(50% - 50vw); }
-.barra-superior-hud { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: 16px; padding: 16px 20px 0; }
-.barra-superior-hud :deep(.hud-zona) { margin: 0; flex: 1; }
-
-.prompt-interaccion {
-  position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
-  background: rgba(15, 23, 42, 0.9); color: #f8fafc; border: 2px solid #34d399; border-radius: 999px;
-  padding: 8px 24px 8px 8px; font-family: sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 500;
+/* Escritorio: el mapa ocupa todo el alto libre y el lateral tiene ancho fijo */
+.nave {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 340px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'estado  estado'
+    'mapa    lateral'
+    'barra   barra';
+  gap: var(--sp-3);
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--sp-3);
 }
-.prompt-interaccion:hover { background: #0f172a; transform: translateX(-50%) scale(1.05); }
-.tecla-e { background: #34d399; color: #022c22; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
 
-.pantalla-fin {
-  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;
+.nave-estado {
+  grid-area: estado;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-3);
+  min-width: 0;
 }
-.victoria { background: rgba(16, 185, 129, 0.95); }
-.derrota { background: rgba(220, 38, 38, 0.95); }
-.pantalla-fin h1 { font-size: 4rem; text-shadow: 0 4px 20px rgba(0,0,0,0.5); margin: 0; text-align: center; }
-.pantalla-fin p { font-size: 1.5rem; font-weight: 600; text-align: center; }
 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s, transform 0.2s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; transform: translate(-50%, 20px); }
+.nave-mapa {
+  grid-area: mapa;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* el mapa se calcula con el tamaño de este hueco (cqw / cqh en PlazaCanvas) */
+  container-type: size;
+}
+
+.nave-lateral {
+  grid-area: lateral;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.comunicaciones {
+  flex-shrink: 0;
+}
+
+.nave-barra {
+  grid-area: barra;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--c-superficie);
+  border: var(--borde);
+  border-radius: var(--radio-2);
+}
+
+.interacciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.btn-accion {
+  border-color: var(--c-cian);
+  background: var(--c-cian-suave);
+}
+
+.aparecer-enter-active,
+.aparecer-leave-active {
+  transition:
+    opacity var(--t-media),
+    transform var(--t-media);
+}
+
+.aparecer-enter-from,
+.aparecer-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* ---------- Fin de partida ---------- */
+.fin {
+  position: fixed;
+  inset: 0;
+  z-index: var(--capa-fin);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--c-velo);
+}
+
+.fin-panel {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-6);
+  background: var(--c-superficie);
+  border: var(--borde);
+  border-top: 4px solid var(--color-fin);
+  border-radius: var(--radio-2);
+  box-shadow: var(--sombra);
+  text-align: center;
+}
+
+.fin-victoria {
+  --color-fin: var(--c-cian);
+}
+
+.fin-derrota {
+  --color-fin: var(--c-rojo);
+}
+
+.fin-panel h1 {
+  font-size: var(--texto-xxl);
+  color: var(--color-fin);
+}
+
+.fin-panel p {
+  font-size: var(--texto-lg);
+  color: var(--c-texto-2);
+}
+
+.fin-datos {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-5);
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-4);
+  border-top: var(--borde);
+}
+
+.fin-datos dd {
+  margin: 0;
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Portátil estrecho: el lateral algo más fino */
+@media (max-width: 1180px) {
+  .nave {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+/* Tableta y móvil: todo apilado debajo del mapa, con scroll vertical */
+@media (max-width: 960px) {
+  .nave {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      'estado'
+      'mapa'
+      'barra'
+      'lateral';
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .nave-estado {
+    flex-direction: column;
+  }
+
+  .nave-mapa {
+    container-type: inline-size;
+  }
+
+  .nave-lateral {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 480px) {
+  .nave {
+    padding: var(--sp-2);
+    gap: var(--sp-2);
+  }
+
+  .fin-panel {
+    padding: var(--sp-5) var(--sp-4);
+  }
+
+  .fin-panel h1 {
+    font-size: var(--texto-xl);
+  }
+}
 </style>

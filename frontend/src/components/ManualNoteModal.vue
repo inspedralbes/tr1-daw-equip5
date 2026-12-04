@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { socket } from '@/services/socket'
 import { useUserStore } from '@/stores/user'
 import { usePlayersStore } from '@/stores/players'
@@ -92,6 +92,19 @@ watch(modalAbierto, (nuevoValor) => {
   }
 })
 
+// Foco: al abrir la consola el foco entra en ella; al cerrarla vuelve a donde estaba
+const terminal = ref(null)
+let focoAnterior = null
+watch(modalAbierto, async (abierto) => {
+  if (abierto) {
+    focoAnterior = document.activeElement
+    await nextTick()
+    terminal.value?.focus()
+  } else if (focoAnterior instanceof HTMLElement && document.contains(focoAnterior)) {
+    focoAnterior.focus()
+  }
+})
+
 watch(() => user.zoneId, (newZone) => {
   if (newZone !== 'comunicaciones' && modalAbierto.value) {
     modalAbierto.value = false
@@ -109,233 +122,361 @@ onUnmounted(() => { window.removeEventListener('keydown', alPulsarTeclaNota); cl
 </script>
 
 <template>
-  <Transition name="pop">
-    <div v-if="avisoAyuda" class="banner-ayuda" role="alert">
-      <strong>{{ avisoAyuda.fromName }}</strong> necesita ayuda en <strong>{{ avisoAyuda.zoneId }}</strong>
-      <button class="btn-cerrar" @click="avisoAyuda = null">Cerrar</button>
-    </div>
-  </Transition>
-
-  <Transition name="pop">
-    <div v-if="soyOperador && swapRequest" class="banner-relevo" role="alert">
-      <div class="relevo-info">
-        <div class="relevo-header">
-          <svg class="icono-alerta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/>
-            <line x1="12" y1="17" x2="12.01" y2="17"/>
-          </svg>
-          <strong>Petición de Relevo</strong>
-        </div>
-        <span>{{ swapRequest.fromName }} solicita el control.</span>
+  <!-- Avisos e interacciones: van a la barra inferior de la nave, sin tapar el mapa -->
+  <Teleport defer to="#interacciones-nave">
+    <Transition name="aparecer">
+      <div v-if="avisoAyuda" class="aviso aviso-ayuda" role="alert">
+        <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+          <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          <circle cx="12" cy="12" r="2" />
+        </svg>
+        <span><strong>{{ avisoAyuda.fromName }}</strong> necesita ayuda en <strong>{{ avisoAyuda.zoneId }}</strong></span>
+        <button type="button" class="btn btn-compacto" @click="avisoAyuda = null">Cerrar</button>
       </div>
-      <div class="relevo-acciones">
-        <button class="btn-rechazar" @click="responderRelevo(false)">Rechazar</button>
-        <button class="btn-aceptar" @click="responderRelevo(true)">Ceder Puesto</button>
+    </Transition>
+
+    <Transition name="aparecer">
+      <div v-if="soyOperador && swapRequest" class="aviso aviso-relevo" role="alert">
+        <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <span><strong>Petición de relevo:</strong> {{ swapRequest.fromName }} solicita el control.</span>
+        <button type="button" class="btn btn-compacto" @click="responderRelevo(false)">Rechazar</button>
+        <button type="button" class="btn btn-primario btn-compacto" @click="responderRelevo(true)">Ceder puesto</button>
       </div>
-    </div>
-  </Transition>
+    </Transition>
 
-  <Transition name="fade" mode="out-in">
-    <button v-if="esComunicaciones && !modalAbierto && !operadorOcupado" class="prompt-interaccion" @click="intentarAbrirConsola">
-      <span class="tecla-f">F</span> Asumir Control de Consola Central
-    </button>
-    
-    <button v-else-if="esComunicaciones && !modalAbierto && operadorOcupado && !swapRequest" class="prompt-interaccion prompt-relevo" @click="pedirRelevo">
-      <span class="tecla-f">F</span> Solicitar Relevo
-    </button>
-    
-    <div v-else-if="esComunicaciones && !modalAbierto && operadorOcupado && swapRequest && swapRequest.fromId === (user.id || socket.id)" class="prompt-interaccion prompt-esperando">
-      <svg class="icono-loader spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-      </svg>
-      Esperando respuesta...
-    </div>
-  </Transition>
+    <Transition name="aparecer" mode="out-in">
+      <button
+        v-if="esComunicaciones && !modalAbierto && !operadorOcupado"
+        type="button"
+        class="btn btn-accion"
+        @click="intentarAbrirConsola"
+      >
+        <kbd class="tecla-atajo">F</kbd> Asumir el control de la consola central
+      </button>
 
-  <p v-if="errorConsola && esComunicaciones && !modalAbierto" class="txt-error-consola">{{ errorConsola }}</p>
+      <button
+        v-else-if="esComunicaciones && !modalAbierto && operadorOcupado && !swapRequest"
+        type="button"
+        class="btn btn-accion btn-accion-ambar"
+        @click="pedirRelevo"
+      >
+        <kbd class="tecla-atajo">F</kbd> Solicitar relevo al operador
+      </button>
 
-  <Transition name="crt-fade">
-    <div v-if="modalAbierto" class="terminal-overlay">
-      <div class="estado-megafonia" :class="{ 'muteado': tripulantesEnSala > 0 }">
-        <template v-if="tripulantesEnSala === 0">
-          <svg class="icono-megafonia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
-          </svg>
-          MEGAFONÍA GLOBAL ACTIVA (TRANSMISIÓN CIEGA)
-        </template>
-        <template v-else>
-          <svg class="icono-megafonia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <line x1="23" y1="9" x2="17" y2="15"/>
-            <line x1="17" y1="9" x2="23" y2="15"/>
-          </svg>
-          MEGAFONÍA SILENCIADA (NEGOCIANDO RELEVO)
-        </template>
+      <div
+        v-else-if="
+          esComunicaciones &&
+          !modalAbierto &&
+          operadorOcupado &&
+          swapRequest &&
+          swapRequest.fromId === (user.id || socket.id)
+        "
+        class="aviso"
+        role="status"
+      >
+        <svg class="icono girar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+        Esperando respuesta del operador…
       </div>
+    </Transition>
 
-      <div class="terminal-crt">
-        <div class="scanlines"></div>
-        <header class="term-header">
-          <span>SYS_COM // NAVE PRINCIPAL // MODO OPERADOR</span>
-          <button class="btn-esc" @click="modalAbierto = false">[ ESC PARA SALIR ]</button>
+    <p v-if="errorConsola && esComunicaciones && !modalAbierto" class="mensaje-error" role="alert">
+      {{ errorConsola }}
+    </p>
+  </Teleport>
+
+  <!-- Consola central: manual de averías -->
+  <Transition name="abrir">
+    <div v-if="modalAbierto" class="velo velo-terminal">
+      <section
+        ref="terminal"
+        class="terminal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="consola-titulo"
+        tabindex="-1"
+      >
+        <header class="terminal-cabecera">
+          <div>
+            <p class="etiqueta-consola">SYS_COM · Nave principal · Modo operador</p>
+            <h2 id="consola-titulo">Consola central · Manual de averías</h2>
+          </div>
+          <button type="button" class="btn" @click="modalAbierto = false">
+            <kbd class="tecla-atajo">Esc</kbd> Salir
+          </button>
         </header>
 
-        <div class="term-body">
-          <p class="boot-text">Conexión establecida. Recibiendo telemetría de la nave...</p>
-          <hr class="term-divider" />
-          
-          <div class="log-list">
-            <div v-for="log in logManual" :key="log.id" class="log-item" :class="{ resuelto: log.resolved }">
-              <span class="log-status">{{ log.resolved ? '[ OK ]' : '[ ALERTA ]' }}</span>
-              <div class="log-content">
-                <strong>{{ log.sala }} - {{ log.titulo }}</strong>
-                <p class="log-instruccion">{{ log.instrucciones }}</p>
+        <p class="megafonia" :class="{ silenciada: tripulantesEnSala > 0 }" role="status">
+          <template v-if="tripulantesEnSala === 0">
+            <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+            </svg>
+            Megafonía global activa (transmisión ciega)
+          </template>
+          <template v-else>
+            <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+            Megafonía silenciada (negociando relevo)
+          </template>
+        </p>
+
+        <div class="terminal-cuerpo">
+          <p class="arranque">&gt; Conexión establecida. Recibiendo telemetría de la nave…</p>
+
+          <ol class="registro" aria-label="Registro de averías">
+            <li v-for="log in logManual" :key="log.id" class="entrada" :class="{ resuelta: log.resolved }">
+              <span class="entrada-estado" :class="log.resolved ? 'insignia insignia-neutra' : 'insignia insignia-rojo'">
+                {{ log.resolved ? 'Resuelta' : 'Alerta' }}
+              </span>
+              <div class="entrada-detalle">
+                <strong>{{ log.sala }} · {{ log.titulo }}</strong>
+                <p class="instruccion">{{ log.instrucciones }}</p>
               </div>
-            </div>
-            <p v-if="logManual.length === 0" class="blink-cursor">> Escaneando integridad del casco_</p>
-          </div>
+            </li>
+          </ol>
+          <p v-if="logManual.length === 0" class="arranque">&gt; Escaneando integridad del casco…</p>
         </div>
-      </div>
+      </section>
     </div>
   </Transition>
 </template>
 
 <style scoped>
-.banner-relevo { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 20px; background: #1e293b; border: 2px solid #f59e0b; color: #f8fafc; border-radius: 12px; padding: 12px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); z-index: 1050; }
-.relevo-info { display: flex; flex-direction: column; gap: 4px; } 
-.relevo-header { display: flex; align-items: center; gap: 6px; }
-.icono-alerta { width: 18px; height: 18px; color: #fbbf24; }
-.relevo-info strong { color: #fbbf24; font-size: 1.1rem; line-height: 1; } 
-.relevo-info span { font-size: 0.85rem; color: #cbd5e1; }
-.relevo-acciones { display: flex; gap: 10px; } 
-.btn-rechazar { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s; } 
-.btn-rechazar:hover { background: #ef4444; color: #fff; }
-.btn-aceptar { background: #059669; border: 1px solid #10b981; color: white; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-.btn-aceptar:hover { background: #10b981; }
+/* ---------- Avisos de la barra inferior ---------- */
+.aviso {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde-control);
+  border-radius: var(--radio-1);
+  font-size: var(--texto-sm);
+}
 
-.banner-ayuda { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #0f172a; border: 2px solid #10b981; color: #f8fafc; border-radius: 999px; padding: 10px 18px; font-family: sans-serif; font-size: 0.88rem; box-shadow: 0 8px 24px rgba(0,0,0,0.5); z-index: 1050; }
-.btn-cerrar { background: transparent; border: 1px solid #334155; color: #94a3b8; border-radius: 999px; padding: 2px 8px; font-size: 0.75rem; cursor: pointer; }
+.aviso-ayuda {
+  border-color: var(--c-cian);
+}
 
-.prompt-interaccion { position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: rgba(15, 23, 42, 0.9); color: #f8fafc; border: 2px solid #38bdf8; border-radius: 999px; padding: 8px 24px 8px 8px; font-family: sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; box-shadow: 0 10px 25px rgba(0,0,0,0.5); z-index: 500; }
-.prompt-interaccion:hover { background: #0f172a; transform: translateX(-50%) scale(1.05); }
-.tecla-f { background: #38bdf8; color: #082f49; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
-.prompt-relevo { border-color: #f59e0b; } 
-.prompt-esperando { border-color: #64748b; background: #0f172a; cursor: default; }
+.aviso-ayuda .icono {
+  color: var(--c-cian);
+}
 
-.icono-loader { width: 18px; height: 18px; margin-left: 10px; color: #94a3b8; }
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { 100% { transform: rotate(360deg); } }
+.aviso-relevo {
+  border-color: var(--c-ambar);
+}
 
-.txt-error-consola { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); color: #f87171; font-family: monospace; z-index: 500; text-shadow: 0 0 5px #f87171; }
+.aviso-relevo .icono,
+.aviso-relevo strong {
+  color: var(--c-ambar);
+}
 
-.terminal-overlay { 
-  position: fixed; 
-  inset: 0; 
-  background: rgba(0, 5, 0, 0.95); 
-  display: flex; 
-  align-items: center; 
-  justify-content: center; 
-  z-index: 2000; 
-  padding: 40px 20px;
-} 
+.icono {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
 
-.terminal-crt { 
-  position: relative; 
-  width: 100%; 
-  max-width: 900px; 
-  height: 85vh; 
-  border: 2px solid #4ade80; 
-  border-radius: 12px; 
-  background: #021a08; 
-  box-shadow: 0 0 25px rgba(74, 222, 128, 0.4), inset 0 0 40px rgba(0, 0, 0, 0.8); 
-  overflow: hidden; 
-  display: flex; 
-  flex-direction: column; 
-  color: #4ade80; 
-  font-family: 'Courier New', Courier, monospace; 
-  text-shadow: 0 0 4px #4ade80; 
-  padding-top: 45px;
-} 
+.btn-compacto {
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-3);
+}
 
-.estado-megafonia { 
-  position: absolute; 
-  top: 15px; 
-  left: 50%; 
-  transform: translateX(-50%); 
-  display: flex; 
-  align-items: center; 
-  gap: 8px; 
-  background: rgba(16, 185, 129, 0.2); 
-  border: 1px solid #10b981; 
-  color: #34d399; 
-  padding: 4px 16px; 
-  border-radius: 999px; 
-  font-family: monospace; 
-  font-weight: bold; 
-  font-size: 0.85rem; 
-  letter-spacing: 1px; 
-  z-index: 2001; 
-  text-shadow: 0 0 5px #10b981; 
-} 
-.estado-megafonia.muteado { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #fca5a5; text-shadow: 0 0 5px #ef4444; }
-.icono-megafonia { width: 18px; height: 18px; }
+.btn-accion {
+  border-color: var(--c-cian);
+  background: var(--c-cian-suave);
+}
 
-.scanlines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.15), rgba(0,0,0,0.15) 1px, transparent 1px, transparent 2px); pointer-events: none; z-index: 10; opacity: 0.6; } 
+.btn-accion-ambar {
+  border-color: var(--c-ambar);
+  background: var(--c-ambar-suave);
+}
 
-.term-header { 
-  display: flex; 
-  justify-content: space-between; 
-  padding: 16px 24px;
-  border-bottom: 2px solid #4ade80; 
-  background: rgba(74, 222, 128, 0.1); 
-  font-size: 1.1rem;
-} 
-.btn-esc { background: transparent; border: none; color: #4ade80; font-family: inherit; font-size: 1rem; cursor: pointer; text-shadow: inherit; } 
-.btn-esc:hover { background: #4ade80; color: #021a08; } 
+.btn-accion-ambar .tecla-atajo {
+  border-color: var(--c-ambar);
+  color: var(--c-ambar);
+}
 
-.term-body { 
-  flex: 1; 
-  padding: 24px;
-  overflow-y: auto; 
-  z-index: 2; 
-} 
-.boot-text { margin: 0 0 5px; opacity: 0.8; } 
-.term-divider { border: none; border-top: 1px dashed #4ade80; margin: 15px 0; opacity: 0.5; }
+.girar {
+  animation: girar 1s linear infinite;
+}
 
-.log-list { display: flex; flex-direction: column; gap: 15px; } 
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
-.log-item { 
-  display: flex; 
+.aparecer-enter-active,
+.aparecer-leave-active {
+  transition:
+    opacity var(--t-media),
+    transform var(--t-media);
+}
+
+.aparecer-enter-from,
+.aparecer-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* ---------- Consola central ---------- */
+.velo-terminal {
+  z-index: var(--capa-terminal);
+}
+
+.terminal {
+  display: flex;
   flex-direction: column;
-  gap: 8px; 
-  padding: 16px; 
-  background: rgba(74, 222, 128, 0.05); 
-  border-left: 4px solid #4ade80; 
-  transition: opacity 0.3s; 
-} 
-.log-item.resuelto { opacity: 0.4; text-decoration: line-through; border-left-color: #64748b; color: #64748b; text-shadow: none; } 
+  width: min(900px, 100%);
+  height: min(85dvh, 760px);
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-cian);
+  border-radius: var(--radio-2);
+  box-shadow: var(--sombra);
+}
 
-.log-status { 
-  font-weight: bold; 
-  font-size: 1.1rem;
-} 
+.terminal:focus,
+.terminal:focus-visible {
+  outline: none; /* el marco cian ya indica que la consola está activa */
+}
 
-.log-content strong { 
-  display: block; 
-  margin-bottom: 6px; 
-  font-size: 1.2rem;
-} 
+.terminal-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--c-superficie);
+  border-bottom: var(--borde);
+  border-radius: var(--radio-2) var(--radio-2) 0 0;
+}
 
-.log-instruccion { margin: 0; color: #a7f3d0; } 
-.log-item.resuelto .log-instruccion { color: inherit; } 
-.blink-cursor { animation: blink 1s step-end infinite; }
-@keyframes blink { 50% { opacity: 0; } } 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s, transform 0.2s; } 
-.fade-enter-from, .fade-leave-to { opacity: 0; transform: translate(-50%, 20px); } 
-.pop-enter-active, .pop-leave-active { transition: opacity 0.3s, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); } 
-.pop-enter-from, .pop-leave-to { opacity: 0; transform: translate(-50%, -20px) scale(0.9); } 
-.crt-fade-enter-active, .crt-fade-leave-active { transition: opacity 0.3s, transform 0.3s; } 
-.crt-fade-enter-from, .crt-fade-leave-to { opacity: 0; transform: scale(0.98); }
+.terminal-cabecera h2 {
+  font-size: var(--texto-lg);
+}
+
+.megafonia {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) var(--sp-5) 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-cian);
+  border-radius: var(--radio-1);
+  background: var(--c-cian-suave);
+  color: var(--c-cian);
+  font-size: var(--texto-sm);
+  font-weight: 700;
+}
+
+.megafonia.silenciada {
+  border-color: var(--c-ambar);
+  background: var(--c-ambar-suave);
+  color: var(--c-ambar);
+}
+
+.terminal-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  font-family: var(--fuente-mono);
+}
+
+.arranque {
+  margin-bottom: var(--sp-3);
+  color: var(--c-texto-3);
+  font-size: var(--texto-sm);
+}
+
+.registro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 0;
+  list-style: none;
+}
+
+.entrada {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-superficie);
+  border: var(--borde);
+  border-left: 4px solid var(--c-rojo);
+  border-radius: var(--radio-1);
+}
+
+.entrada.resuelta {
+  border-left-color: var(--c-borde);
+  opacity: 0.6;
+}
+
+.entrada-estado {
+  flex-shrink: 0;
+  min-width: 72px;
+  justify-content: center;
+  font-family: var(--fuente);
+}
+
+.entrada-detalle {
+  min-width: 0;
+}
+
+.entrada-detalle strong {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-family: var(--fuente);
+  font-size: var(--texto-md);
+}
+
+.resuelta .entrada-detalle strong {
+  text-decoration: line-through;
+}
+
+/* La instrucción es lo que se lee en voz alta: grande y clara */
+.instruccion {
+  color: var(--c-cian);
+  font-size: var(--texto-md);
+  overflow-wrap: anywhere;
+}
+
+.resuelta .instruccion {
+  color: var(--c-texto-3);
+}
+
+.abrir-enter-active,
+.abrir-leave-active {
+  transition: opacity var(--t-media);
+}
+
+.abrir-enter-from,
+.abrir-leave-to {
+  opacity: 0;
+}
+
+@media (max-width: 600px) {
+  .terminal-cabecera {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .entrada {
+    flex-direction: column;
+  }
+}
 </style>

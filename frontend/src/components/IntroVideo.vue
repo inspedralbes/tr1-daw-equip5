@@ -44,7 +44,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="intro-overlay">
+  <div class="intro" role="dialog" aria-modal="true" aria-label="Vídeo de introducción de la misión">
     <video
       ref="videoEl"
       src="/assets/videos/introduccion.mp4"
@@ -55,30 +55,34 @@ onBeforeUnmount(() => {
       @ended="emit('cerrar')"
     />
 
-    <button v-if="!conSonido" type="button" class="boton-sonido" @click="activarSonido">
-      🔊 Activar sonido
+    <button v-if="!conSonido" type="button" class="btn sonido" @click="activarSonido">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+      Activar sonido
     </button>
 
-    <div class="aviso-salto">
+    <div class="salto" role="status">
       <template v-if="yaVotado">
-        Esperando a los demás… ({{ progreso.count }}/{{ progreso.total }})
+        Esperando a los demás… <strong>{{ progreso.count }}/{{ progreso.total }}</strong>
       </template>
       <template v-else>
-        Pulsa <strong>Espacio</strong> para saltar la introducción ({{ progreso.count }}/{{ progreso.total }})
+        Pulsa <kbd class="tecla-atajo">Espacio</kbd> para saltar la introducción
+        <strong>{{ progreso.count }}/{{ progreso.total }}</strong>
       </template>
     </div>
   </div>
 </template>
 
 <style scoped>
-.intro-overlay {
+.intro {
   position: fixed;
   inset: 0;
+  z-index: var(--capa-intro);
+  display: grid;
+  place-items: center;
   background: #000;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .intro-video {
@@ -87,24 +91,30 @@ onBeforeUnmount(() => {
   object-fit: contain;
 }
 
-.boton-sonido {
+.sonido {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
+  top: var(--sp-4);
+  right: var(--sp-4);
 }
 
-.aviso-salto {
+.salto {
   position: absolute;
-  bottom: 16px;
-  right: 16px;
-  background: rgba(30, 41, 59, 0.85);
-  color: white;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-size: 0.9rem;
+  right: var(--sp-4);
+  bottom: var(--sp-4);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  max-width: calc(100% - var(--sp-6));
+  padding: var(--sp-2) var(--sp-4);
+  background: rgb(16 27 42 / 92%);
+  border: var(--borde);
+  border-radius: var(--radio-2);
+  font-size: var(--texto-sm);
+}
+
+.salto strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--c-cian);
 }
 </style>
