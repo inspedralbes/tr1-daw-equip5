@@ -47,40 +47,34 @@ function salirDeLlamada() {
 
 <template>
   <div class="video-panel">
-    <p v-if="callStore.permission === 'denied'" class="aviso aviso-bloqueado">
+    <p v-if="callStore.permission === 'denied'" class="aviso aviso-bloqueado" role="status">
       Cámara/micrófono bloqueados: los demás tripulantes no podrán verte ni oírte.
     </p>
 
-    <!-- Barra de controles de privacidad -->
-    <div class="controles-llamada" role="group" aria-label="Controles de audio y vídeo">
+    <!-- Controles de privacidad: el estado se ve en el texto y en el color -->
+    <div class="controles" role="group" aria-label="Controles de audio y vídeo">
       <button
         type="button"
-        class="btn-control"
-        :class="{ 'is-off': !user.media.audio }"
+        class="btn control"
+        :class="{ apagado: !user.media.audio }"
         :disabled="callStore.permission === 'denied'"
+        :aria-pressed="user.media.audio"
         :title="user.media.audio ? 'Silenciar micrófono' : 'Activar micrófono'"
         @click="alternarAudio"
       >
         <svg
           v-if="user.media.audio"
-          class="icono"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2"
+          aria-hidden="true"
         >
           <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
           <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
           <line x1="12" x2="12" y1="19" y2="22" />
         </svg>
-        <svg
-          v-else
-          class="icono"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <line x1="2" x2="22" y1="2" y2="22" />
           <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
           <path d="M5 10v2a7 7 0 0 0 12 5" />
@@ -88,100 +82,86 @@ function salirDeLlamada() {
           <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
           <line x1="12" x2="12" y1="19" y2="22" />
         </svg>
-        <span>{{ user.media.audio ? 'Micro' : 'Mute' }}</span>
+        <span>{{ user.media.audio ? 'Micro activo' : 'Micro silenciado' }}</span>
       </button>
 
       <button
         type="button"
-        class="btn-control"
-        :class="{ 'is-off': !user.media.video }"
+        class="btn control"
+        :class="{ apagado: !user.media.video }"
         :disabled="callStore.permission === 'denied'"
+        :aria-pressed="user.media.video"
         :title="user.media.video ? 'Apagar cámara' : 'Activar cámara'"
         @click="alternarVideo"
       >
         <svg
           v-if="user.media.video"
-          class="icono"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           stroke-width="2"
+          aria-hidden="true"
         >
           <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
           <rect x="2" y="6" width="14" height="12" rx="2" />
         </svg>
-        <svg
-          v-else
-          class="icono"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
+        <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196" />
           <path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2l10 10Z" />
           <line x1="2" x2="22" y1="2" y2="22" />
         </svg>
-        <span>{{ user.media.video ? 'Cámara' : 'Sin vídeo' }}</span>
+        <span>{{ user.media.video ? 'Cámara activa' : 'Cámara apagada' }}</span>
       </button>
 
       <button
         v-if="callStore.isInCall || callStore.groupId"
         type="button"
-        class="btn-control btn-colgar"
-        title="Salir de la llamada"
+        class="btn btn-peligro control control-salir"
         @click="salirDeLlamada"
       >
-        <svg
-          class="icono"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path
+            d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"
+          />
           <line x1="22" x2="2" y1="2" y2="22" />
         </svg>
-        <span>Salir</span>
+        <span>Salir de la llamada</span>
       </button>
     </div>
 
-    <!-- Vídeo local -->
-    <div v-if="callStore.localStream" class="tarjeta-video">
-      <video
-        v-show="user.media.video"
-        v-stream="callStore.localStream"
-        class="video video-propio"
-        autoplay
-        muted
-        playsinline
-      />
-      <div v-if="!user.media.video" class="camara-apagada">
-        <span class="inicial">{{ (user.name || 'T').charAt(0).toUpperCase() }}</span>
-        <small>Cámara apagada</small>
+    <div class="videos">
+      <!-- Vídeo local -->
+      <div v-if="callStore.localStream" class="tarjeta">
+        <video
+          v-show="user.media.video"
+          v-stream="callStore.localStream"
+          class="video video-propio"
+          autoplay
+          muted
+          playsinline
+        />
+        <div v-if="!user.media.video" class="sin-video">
+          <span class="inicial">{{ (user.name || 'T').charAt(0).toUpperCase() }}</span>
+          <small>Cámara apagada</small>
+        </div>
+        <span class="rotulo">
+          {{ user.name || 'Tú' }} (Tú)
+          <span v-if="!user.media.audio" class="rotulo-mute">· Silenciado</span>
+        </span>
       </div>
-      <span class="etiqueta-video">
-        {{ user.name || 'Tú' }} (Tú){{ !user.media.audio ? ' · Silenciado' : '' }}
-      </span>
+
+      <!-- Vídeos remotos -->
+      <div v-for="peer in callStore.peerList" :key="peer.id" class="tarjeta">
+        <video v-if="peer.stream" v-stream="peer.stream" class="video" autoplay playsinline />
+        <div v-else class="sin-video">
+          <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
+          <small>Conectando…</small>
+        </div>
+        <span class="rotulo">{{ nombrePeer(peer.id) }}</span>
+      </div>
     </div>
 
     <p v-if="!callStore.isInCall" class="aviso">No hay nadie más en esta sala.</p>
-
-    <!-- Vídeos remotos -->
-    <div v-for="peer in callStore.peerList" :key="peer.id" class="tarjeta-video video-remoto">
-      <video
-        v-if="peer.stream"
-        v-stream="peer.stream"
-        class="video"
-        autoplay
-        playsinline
-      />
-      <div v-else class="camara-apagada">
-        <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
-        <small>Conectando…</small>
-      </div>
-      <span class="etiqueta-video">{{ nombrePeer(peer.id) }}</span>
-    </div>
   </div>
 </template>
 
@@ -189,76 +169,49 @@ function salirDeLlamada() {
 .video-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 
-.controles-llamada {
-  display: flex;
-  gap: 6px;
+.controles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
 }
 
-.btn-control {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  background: #0f172a;
-  color: #e2e8f0;
-  border: 1px solid #334155;
-  border-radius: 7px;
-  padding: 7px 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+.control {
+  padding: var(--sp-2);
+  font-size: var(--texto-xs);
 }
 
-.btn-control:hover:not(:disabled) {
-  border-color: #10b981;
-  color: #34d399;
+.control.apagado {
+  border-color: var(--c-ambar);
+  background: var(--c-ambar-suave);
+  color: var(--c-ambar);
 }
 
-.btn-control:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.control-salir {
+  grid-column: 1 / -1;
 }
 
-.btn-control.is-off {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+.videos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
 }
 
-.btn-control.btn-colgar {
-  background: rgba(239, 68, 68, 0.2);
-  border-color: #ef4444;
-  color: #fca5a5;
-}
-
-.btn-control.btn-colgar:hover {
-  background: #dc2626;
-  color: #ffffff;
-}
-
-.icono {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-
-.tarjeta-video {
+.tarjeta {
   position: relative;
-  width: 100%;
-  border-radius: 8px;
   overflow: hidden;
-  background: #0f172a;
-  border: 1px solid #334155;
+  aspect-ratio: 16 / 9;
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde);
+  border-radius: var(--radio-1);
 }
 
 .video {
   width: 100%;
-  display: block;
+  height: 100%;
+  object-fit: cover;
   background: #000;
 }
 
@@ -266,51 +219,65 @@ function salirDeLlamada() {
   transform: scaleX(-1);
 }
 
-.camara-apagada {
-  width: 100%;
-  aspect-ratio: 16 / 9;
+.sin-video {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: #94a3b8;
-  font-size: 0.8rem;
+  gap: var(--sp-2);
+  height: 100%;
+  color: var(--c-texto-3);
+  font-size: var(--texto-xs);
 }
 
 .inicial {
-  width: 34px;
-  height: 34px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--c-borde-control);
   border-radius: 50%;
-  background: #1e293b;
-  border: 1px solid #334155;
-  color: #f8fafc;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: var(--c-superficie);
+  color: var(--c-texto);
   font-weight: 700;
-  font-size: 0.9rem;
 }
 
-.etiqueta-video {
+.rotulo {
   position: absolute;
-  left: 6px;
-  bottom: 6px;
-  background: rgba(15, 23, 42, 0.85);
-  color: #f8fafc;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 4px;
+  left: var(--sp-2);
+  bottom: var(--sp-2);
+  max-width: calc(100% - var(--sp-4));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px var(--sp-2);
+  background: rgb(11 20 32 / 88%);
+  border-radius: var(--radio-1);
+  font-size: var(--texto-xs);
+  font-weight: 700;
+}
+
+.rotulo-mute {
+  color: var(--c-ambar);
 }
 
 .aviso {
-  font-size: 0.84rem;
-  color: #94a3b8;
-  margin: 0;
+  font-size: var(--texto-sm);
+  color: var(--c-texto-3);
 }
 
 .aviso-bloqueado {
-  color: #fca5a5;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-ambar);
+  border-radius: var(--radio-1);
+  background: var(--c-ambar-suave);
+  color: var(--c-ambar);
+}
+
+/* En pantallas apiladas (tableta) los vídeos caben de dos en dos */
+@media (min-width: 600px) and (max-width: 960px) {
+  .videos {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 </style>

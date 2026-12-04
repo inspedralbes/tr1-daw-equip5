@@ -5,6 +5,16 @@ import { ANIMACIONES, crearAnimaciones } from './AvataresRemotos'
 // Velocidad del jugador en píxeles por segundo
 const VELOCIDAD = 160
 
+// ¿El foco está en un campo de texto? Entonces las teclas son para escribir, no para moverse.
+function escribiendoEnCampo() {
+  const el = document.activeElement
+  if (!el) return false
+  if (el.isContentEditable) return true
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true
+  if (el.tagName !== 'INPUT') return false
+  return !['checkbox', 'radio', 'button', 'submit', 'range'].includes(el.type)
+}
+
 // Mi propio astronauta: se mueve con el teclado, choca con las paredes
 // y avisa por el bus ('player:moved') cuando cambia algo.
 export default class JugadorLocal {
@@ -60,6 +70,15 @@ export default class JugadorLocal {
       }
     }
 
+    // Phaser bloquea (preventDefault) flechas, espacio y W/A/S/D en toda la página.
+    // Mientras se escribe en un campo lo desactivamos para no "comerse" letras.
+    this.alEnfocar = () => {
+      if (escribiendoEnCampo()) scene.input.keyboard.disableGlobalCapture()
+      else scene.input.keyboard.enableGlobalCapture()
+    }
+    document.addEventListener('focusin', this.alEnfocar)
+    document.addEventListener('focusout', this.alEnfocar)
+
     bus.on('player:init', this.alIniciar)
     bus.on('player:freeze', this.alCongelar)
     bus.on('player:correct', this.alCorregir)
@@ -75,7 +94,7 @@ export default class JugadorLocal {
     let vx = 0 // -1 izquierda, 0 nada, 1 derecha
     let vy = 0 // -1 arriba,    0 nada, 1 abajo
 
-    if (!this.congelado) {
+    if (!this.congelado && !escribiendoEnCampo()) {
       if (this.flechas.left.isDown || this.wasd.A.isDown) vx = -1
       else if (this.flechas.right.isDown || this.wasd.D.isDown) vx = 1
 
@@ -130,6 +149,8 @@ export default class JugadorLocal {
   }
 
   destruir() {
+    document.removeEventListener('focusin', this.alEnfocar)
+    document.removeEventListener('focusout', this.alEnfocar)
     bus.off('player:init', this.alIniciar)
     bus.off('player:freeze', this.alCongelar)
     bus.off('player:correct', this.alCorregir)
