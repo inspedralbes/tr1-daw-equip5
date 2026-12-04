@@ -52,182 +52,185 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Banner emergente cuando salta una avería nueva -->
-  <Transition name="alerta-pop">
-    <div v-if="ultimaAlarma" class="alerta-emergente" role="alert" aria-live="assertive">
-      <svg class="icono-alerta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-        <line x1="12" x2="12" y1="9" y2="13" />
-        <line x1="12" x2="12.01" y1="17" y2="17" />
-      </svg>
-      <span>
-        Avería detectada en <strong>{{ ultimaAlarma.nombre }}</strong>: {{ ultimaAlarma.tipo }}
-      </span>
-    </div>
-  </Transition>
+  <section
+    class="alarmas"
+    :class="{ 'hay-averias': averias.length > 0 }"
+    aria-labelledby="alarmas-titulo"
+  >
+    <!-- Anuncio para lectores de pantalla cuando salta una avería nueva -->
+    <p class="solo-lector" role="alert" aria-live="assertive">
+      <template v-if="ultimaAlarma">
+        Avería detectada en {{ ultimaAlarma.nombre }}: {{ ultimaAlarma.tipo }}
+      </template>
+    </p>
 
-  <section v-if="averias.length > 0" class="panel-alarmas" aria-label="Alarmas activas de la nave">
     <div class="alarmas-cabecera">
-      <div class="cabecera-izq">
-        <svg class="icono-alerta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <h2 id="alarmas-titulo" class="etiqueta-consola alarmas-titulo">
+        <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
           <line x1="12" x2="12" y1="9" y2="13" />
           <line x1="12" x2="12.01" y1="17" y2="17" />
         </svg>
-        <h3>Alertas activas ({{ averias.length }})</h3>
-      </div>
-      <span class="subtexto">Fuga de O₂ en curso</span>
+        Averías activas
+        <span class="contador" :class="averias.length ? 'insignia insignia-rojo' : 'insignia insignia-neutra'">
+          {{ averias.length }}
+        </span>
+      </h2>
+      <span v-if="averias.length > 0" class="subtexto">Fuga de O₂ en curso</span>
     </div>
 
-    <ul class="lista-alarmas">
+    <p v-if="averias.length === 0" class="sin-averias">Sin averías: todos los sistemas responden.</p>
+
+    <ul v-else class="lista-averias">
       <li
         v-for="av in averias"
         :key="av.id"
-        class="item-alarma"
-        :class="{ 'en-esta-sala': user.zoneId === av.zoneId }"
+        class="averia"
+        :class="{
+          'en-esta-sala': user.zoneId === av.zoneId,
+          nueva: ultimaAlarma?.id === av.id,
+        }"
       >
-        <div class="alarma-info">
-          <div class="alarma-sala">
-            <svg class="icono-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <strong>{{ av.nombre }}</strong>
-            <span v-if="user.zoneId === av.zoneId" class="badge-aqui">Estás aquí</span>
-          </div>
-          <p class="alarma-tipo">{{ av.tipo }}</p>
-        </div>
+        <span class="averia-sala">
+          <svg class="icono-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          {{ av.nombre }}
+        </span>
+        <span class="averia-tipo">{{ av.tipo }}</span>
+        <span v-if="ultimaAlarma?.id === av.id" class="insignia insignia-rojo">Nueva</span>
+        <span v-if="user.zoneId === av.zoneId" class="insignia insignia-ambar">Estás aquí</span>
       </li>
     </ul>
   </section>
 </template>
 
 <style scoped>
-.panel-alarmas {
-  background: #1e293b;
-  color: #f8fafc;
-  border: 2px solid #ef4444;
-  border-radius: 10px;
-  padding: 12px 16px;
-  margin: 14px 20px 0;
-  font-family: sans-serif;
+.alarmas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-superficie);
+  border: var(--borde);
+  border-radius: var(--radio-2);
+  overflow: hidden;
+}
+
+/* Con avería: marco rojo y franja industrial fina arriba (único sitio con franjas) */
+.alarmas.hay-averias {
+  border-color: var(--c-rojo);
+  padding-top: calc(var(--sp-3) + 4px);
+}
+
+.alarmas.hay-averias::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--c-ambar) 0 6px,
+    var(--c-fondo-hundido) 6px 12px
+  );
 }
 
 .alarmas-cabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--sp-3);
 }
 
-.cabecera-izq {
+.alarmas-titulo {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 
-.cabecera-izq h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #fca5a5;
+.hay-averias .alarmas-titulo {
+  color: var(--c-rojo);
+}
+
+.icono {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.contador {
+  font-variant-numeric: tabular-nums;
 }
 
 .subtexto {
-  font-size: 0.78rem;
-  color: #fbbf24;
-  font-weight: 600;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--c-ambar);
+  white-space: nowrap;
 }
 
-.lista-alarmas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
+.sin-averias {
+  font-size: var(--texto-sm);
+  color: var(--c-texto-2);
 }
 
-.item-alarma {
-  background: #0f172a;
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  border-radius: 8px;
-  padding: 8px 12px;
+.lista-averias {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
-.item-alarma.en-esta-sala {
-  border-color: #fbbf24;
-  background: rgba(245, 158, 11, 0.12);
-}
-
-.alarma-sala {
+.averia {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: #f8fafc;
-  font-size: 0.9rem;
-}
-
-.badge-aqui {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.18);
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  border-radius: 999px;
-  padding: 1px 7px;
-}
-
-.alarma-tipo {
-  margin: 3px 0 0 18px;
-  font-size: 0.8rem;
-  color: #cbd5e1;
-}
-
-.icono-alerta {
-  width: 17px;
-  height: 17px;
-  color: #f87171;
+  gap: var(--sp-2);
   flex-shrink: 0;
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-rojo);
+  border-left-width: 4px;
+  border-radius: var(--radio-1);
+  font-size: var(--texto-sm);
+}
+
+.averia.en-esta-sala {
+  border-color: var(--c-ambar);
+  background: var(--c-ambar-suave);
+}
+
+/* La avería recién llegada se ilumina una sola vez (no parpadea en bucle) */
+.averia.nueva {
+  animation: llegada 0.9s ease-out 1;
+}
+
+@keyframes llegada {
+  from {
+    background: var(--c-rojo-suave);
+    box-shadow: 0 0 0 3px var(--c-rojo-suave);
+  }
+}
+
+.averia-sala {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-weight: 700;
+  color: var(--c-texto);
 }
 
 .icono-pin {
   width: 13px;
   height: 13px;
-  color: #f87171;
-  flex-shrink: 0;
+  color: var(--c-rojo);
 }
 
-.alerta-emergente {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(15, 23, 42, 0.96);
-  color: #f8fafc;
-  border: 2px solid #ef4444;
-  border-radius: 999px;
-  padding: 10px 20px;
-  font-family: sans-serif;
-  font-size: 0.9rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  z-index: 1000;
-  pointer-events: none;
-}
-
-.alerta-pop-enter-active,
-.alerta-pop-leave-active {
-  transition: opacity 0.22s ease, transform 0.22s ease;
-}
-
-.alerta-pop-enter-from,
-.alerta-pop-leave-to {
-  opacity: 0;
-  transform: translate(-50%, -10px);
+.averia-tipo {
+  color: var(--c-texto-2);
 }
 </style>
