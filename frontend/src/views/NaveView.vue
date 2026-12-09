@@ -91,13 +91,13 @@ function reiniciarPartida() {
 }
 
 function abandonarNave() {
-  router.push('/') 
+  router.push('/summary') 
 }
 
 onMounted(() => {
   iniciarMovimiento()
   iniciarWebRTC()
-  iniciarSonido() // Dev: Iniciar sistema de sonido
+  iniciarSonido() 
   
   socket.on('server:shipState', alRecibirShipState)
   socket.on('server:panelData', alRecibirPanel)
