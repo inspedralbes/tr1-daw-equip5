@@ -8,6 +8,45 @@ const averias = ref([])
 const ultimaAlarma = ref(null)
 let timerBanner = null
 
+// ---------- #107: sonido de alarma ----------
+const CLAVE_SONIDO = 'alerta-roja:sonido-alarma'
+const sonidoActivo = ref(leerPreferencia())
+let audio = null
+
+function leerPreferencia() {
+  try {
+    return localStorage.getItem(CLAVE_SONIDO) !== 'no'
+  } catch {
+    return true
+  }
+}
+
+function alternarSonido() {
+  sonidoActivo.value = !sonidoActivo.value
+  try {
+    localStorage.setItem(CLAVE_SONIDO, sonidoActivo.value ? 'si' : 'no')
+  } catch {
+    // sin almacenamiento: se recordará solo hasta recargar
+  }
+}
+
+// "Bip-bip" hecho con el navegador: no hace falta ningún fichero de audio
+function sonarAlarma() {
+  if (!sonidoActivo.value) return
+  audio ??= new AudioContext()
+  const ahora = audio.currentTime
+  ;[880, 660, 880, 660].forEach((frecuencia, i) => {
+    const osc = audio.createOscillator()
+    const volumen = audio.createGain()
+    osc.type = 'square'
+    osc.frequency.value = frecuencia
+    volumen.gain.value = 0.06 // bajito, que no moleste
+    osc.connect(volumen).connect(audio.destination)
+    osc.start(ahora + i * 0.18)
+    osc.stop(ahora + i * 0.18 + 0.15)
+  })
+}
+
 function alRecibirShipState(datos) {
   if (!datos) return
   if (Array.isArray(datos.averias)) {
@@ -28,6 +67,8 @@ function alNuevaAveria(datos) {
   timerBanner = setTimeout(() => {
     ultimaAlarma.value = null
   }, 4000)
+
+  sonarAlarma()
 }
 
 function alIniciarPartida(datos) {
@@ -48,6 +89,7 @@ onUnmounted(() => {
   socket.off('server:shipState', alRecibirShipState)
   socket.off('server:breakdown', alNuevaAveria)
   socket.off('game:started', alIniciarPartida)
+  audio?.close()
 })
 </script>
 
@@ -76,7 +118,12 @@ onUnmounted(() => {
           {{ averias.length }}
         </span>
       </h2>
-      <span v-if="averias.length > 0" class="subtexto">Fuga de O₂ en curso</span>
+      <div class="cabecera-derecha">
+        <span v-if="averias.length > 0" class="subtexto">Fuga de O₂ en curso</span>
+        <button type="button" class="btn btn-sonido" :aria-pressed="sonidoActivo" @click="alternarSonido">
+          {{ sonidoActivo ? '🔔 Sonido activado' : '🔕 Sonido silenciado' }}
+        </button>
+      </div>
     </div>
 
     <p v-if="averias.length === 0" class="sin-averias">Sin averías: todos los sistemas responden.</p>
@@ -232,5 +279,16 @@ onUnmounted(() => {
 
 .averia-tipo {
   color: var(--c-texto-2);
+}
+.cabecera-derecha {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.btn-sonido {
+  min-height: 28px;
+  padding: 2px var(--sp-2);
+  font-size: var(--texto-xs);
 }
 </style>
