@@ -252,7 +252,6 @@ onUnmounted(() => { window.removeEventListener('keydown', alPulsarTeclaNota); cl
 </template>
 
 <style scoped>
-/* ---------- Avisos de la barra inferior ---------- */
 .aviso {
   display: flex;
   align-items: center;
@@ -332,7 +331,6 @@ onUnmounted(() => { window.removeEventListener('keydown', alPulsarTeclaNota); cl
   transform: translateY(6px);
 }
 
-/* ---------- Consola central ---------- */
 .velo-terminal {
   z-index: var(--capa-terminal);
 }

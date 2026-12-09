@@ -50,7 +50,25 @@ export function registerRoomHandlers(io, socket) {
     if (!room || !yo) return;
 
     const averia = getBreakdownInZone(room, yo.zoneId);
-    if (averia) socket.emit("server:panelData", buildPanelPayload(averia));
+    
+    if (averia) {
+      const payload = buildPanelPayload(averia);
+      
+      if (!payload || !payload.mecanica) {
+        socket.emit("server:panelData", {
+          id: averia.id,
+          zoneId: averia.zoneId,
+          sala: averia.nombre || yo.zoneId,
+          titulo: averia.tipo || "Avería Crítica",
+          mecanica: averia.mecanica,
+          descripcion: averia.descripcion || "Reparación requerida.",
+          config: averia.publicConfig || {},
+          lockedForUser: false
+        });
+      } else {
+        socket.emit("server:panelData", payload);
+      }
+    }
   });
 
   // Extraemos el callback dinámicamente para evitar bloqueos
@@ -94,7 +112,7 @@ export function registerRoomHandlers(io, socket) {
     });
   });
 
-  // --- EVENTOS DEL OPERADOR QUE SE HABÍAN BORRADO ---
+  // --- EVENTOS DEL OPERADOR ---
   socket.on("operator:release", () => {
     const room = getRoomOfPlayer(socket.id);
     if (room && room.mission && room.mission.operador === socket.id) {
