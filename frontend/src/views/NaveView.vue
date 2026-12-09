@@ -9,6 +9,8 @@ import AlarmPanel from '@/components/AlarmPanel.vue'
 import ManualNoteModal from '@/components/ManualNoteModal.vue'
 import IntroVideo from '@/components/IntroVideo.vue'
 import RepairPanel from '@/components/RepairPanel.vue'
+import BotonSonido from '@/components/BotonSonido.vue'
+import { iniciarSonido, detenerSonido, reproducir } from '@/services/sonido'
 
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
@@ -51,6 +53,7 @@ function alIntentarReparar(intento) {
       errorReparacion.value = ''
     } else if (res?.message) {
       errorReparacion.value = res.message
+      reproducir('reparacionError')
     }
   })
 }
@@ -89,6 +92,7 @@ function alSalirZona({ zoneId }) {
 onMounted(() => {
   iniciarMovimiento()
   iniciarWebRTC()
+  iniciarSonido()  
   socket.on('server:shipState', alRecibirShipState)
   socket.on('server:panelData', alRecibirPanel)
   socket.on('zone:entered', alEntrarZona)
@@ -103,6 +107,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   detenerMovimiento()
   detenerWebRTC()
+  detenerSonido()
   socket.off('server:shipState', alRecibirShipState)
   socket.off('server:panelData', alRecibirPanel)
   socket.off('zone:entered', alEntrarZona)
@@ -122,6 +127,7 @@ onBeforeUnmount(() => {
     <header class="nave-estado" aria-label="Estado de la misión">
       <MissionHud />
       <AlarmPanel />
+      <BotonSonido />
     </header>
 
     <!-- ===== Mapa de la nave ===== -->
