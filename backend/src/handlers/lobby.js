@@ -14,6 +14,7 @@ import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
+import { registrarSalidaJugador } from "../state/stats.js";
 
 export const LOBBY = "lobby";
 
@@ -116,6 +117,7 @@ export function registerLobbyHandlers(io, socket) {
   socket.on("lobby:leave-room", (_payload, cb) => {
     const room = getRoomOfPlayer(socket.id);
     salirDeZona(socket, room, room?.players.get(socket.id));
+    if (room?.enMision) registrarSalidaJugador(room, socket.id);
     const roomId = leaveRoom(socket.id);
     if (!room || room.players.size === 0) {
       stopRoomLoop(roomId);

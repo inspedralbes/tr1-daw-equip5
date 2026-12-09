@@ -101,41 +101,66 @@ onBeforeUnmount(detener)
 
 <template>
   <div class="previsualizacion">
-    <video v-show="estado === 'activo' && tieneVideo" ref="videoEl" autoplay muted playsinline />
+    <div class="marco" :class="{ activo: estado === 'activo' && tieneVideo }">
+      <video v-show="estado === 'activo' && tieneVideo" ref="videoEl" autoplay muted playsinline />
+      <div v-if="!(estado === 'activo' && tieneVideo)" class="sin-imagen" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+          <rect x="2" y="6" width="14" height="12" rx="2" />
+        </svg>
+      </div>
+      <span v-if="estado === 'activo'" class="rotulo">Vista previa</span>
+    </div>
 
-    <p v-if="estado === 'cargando'">Pidiendo permiso de cámara y micrófono…</p>
+    <div class="estado" role="status">
+      <p v-if="estado === 'cargando'">Pidiendo permiso de cámara y micrófono…</p>
 
-    <p v-else-if="estado === 'denegado'">
-      El acceso a la cámara y al micrófono está bloqueado. Puedes permitirlo desde el candado de
-      la barra de direcciones y pulsar «Reintentar», o embarcar sin ellos.
-    </p>
-    <p v-else-if="estado === 'sin-dispositivos'">
-      No se ha encontrado ninguna cámara ni micrófono. Puedes embarcar sin ellos.
-    </p>
-    <p v-else-if="estado === 'ocupado'">
-      Otra aplicación está usando la cámara o el micrófono. Ciérrala y pulsa «Reintentar», o
-      embarca sin ellos.
-    </p>
-    <p v-else-if="estado === 'no-soportado'">
-      Este navegador no permite usar cámara ni micrófono (hace falta HTTPS o localhost). Puedes
-      embarcar sin ellos.
-    </p>
-    <p v-else-if="estado === 'error'">
-      No se ha podido acceder a la cámara ni al micrófono. Puedes embarcar sin ellos.
-    </p>
+      <p v-else-if="estado === 'denegado'" class="aviso">
+        El acceso a la cámara y al micrófono está bloqueado. Puedes permitirlo desde el candado de
+        la barra de direcciones y pulsar «Reintentar», o embarcar sin ellos.
+      </p>
+      <p v-else-if="estado === 'sin-dispositivos'" class="aviso">
+        No se ha encontrado ninguna cámara ni micrófono. Puedes embarcar sin ellos.
+      </p>
+      <p v-else-if="estado === 'ocupado'" class="aviso">
+        Otra aplicación está usando la cámara o el micrófono. Ciérrala y pulsa «Reintentar», o
+        embarca sin ellos.
+      </p>
+      <p v-else-if="estado === 'no-soportado'" class="aviso">
+        Este navegador no permite usar cámara ni micrófono (hace falta HTTPS o localhost). Puedes
+        embarcar sin ellos.
+      </p>
+      <p v-else-if="estado === 'error'" class="aviso">
+        No se ha podido acceder a la cámara ni al micrófono. Puedes embarcar sin ellos.
+      </p>
 
-    <template v-else-if="estado === 'activo'">
-      <p v-if="!tieneVideo">No se ha encontrado cámara: solo se usará el micrófono.</p>
-      <p v-if="!tieneAudio">No se ha encontrado micrófono: solo se usará la cámara.</p>
-    </template>
+      <template v-else-if="estado === 'activo'">
+        <p v-if="!tieneVideo" class="aviso">No se ha encontrado cámara: solo se usará el micrófono.</p>
+        <p v-if="!tieneAudio" class="aviso">No se ha encontrado micrófono: solo se usará la cámara.</p>
+      </template>
+    </div>
 
-    <button v-if="puedeReintentar" type="button" @click="reintentar">Reintentar</button>
+    <button v-if="puedeReintentar" type="button" class="btn" @click="reintentar">Reintentar</button>
 
-    <div v-if="estado === 'activo'" class="controles">
-      <button v-if="tieneAudio" type="button" @click="alternarMic">
+    <div v-if="estado === 'activo'" class="controles" role="group" aria-label="Probar cámara y micrófono">
+      <button
+        v-if="tieneAudio"
+        type="button"
+        class="btn"
+        :class="{ apagado: !micActivo }"
+        :aria-pressed="micActivo"
+        @click="alternarMic"
+      >
         {{ micActivo ? 'Silenciar micro' : 'Activar micro' }}
       </button>
-      <button v-if="tieneVideo" type="button" @click="alternarCam">
+      <button
+        v-if="tieneVideo"
+        type="button"
+        class="btn"
+        :class="{ apagado: !camActiva }"
+        :aria-pressed="camActiva"
+        @click="alternarCam"
+      >
         {{ camActiva ? 'Apagar cámara' : 'Encender cámara' }}
       </button>
     </div>
@@ -146,20 +171,78 @@ onBeforeUnmount(detener)
 .previsualizacion {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-3);
+}
+
+.marco {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--c-fondo-hundido);
+  border: var(--borde);
+  border-radius: var(--radio-1);
+}
+
+.marco.activo {
+  border-color: var(--c-cian);
 }
 
 video {
   width: 100%;
-  max-width: 320px;
-  border-radius: 8px;
-  background: #000;
+  height: 100%;
+  object-fit: cover;
   transform: scaleX(-1);
 }
 
+.sin-imagen {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--c-texto-3);
+}
+
+.sin-imagen svg {
+  width: 48px;
+  height: 48px;
+}
+
+.rotulo {
+  position: absolute;
+  left: var(--sp-2);
+  bottom: var(--sp-2);
+  padding: 2px var(--sp-2);
+  background: rgb(11 20 32 / 88%);
+  border-radius: var(--radio-1);
+  font-size: var(--texto-xs);
+  font-weight: 700;
+}
+
+.estado p {
+  font-size: var(--texto-sm);
+  color: var(--c-texto-2);
+}
+
+.estado .aviso {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-ambar);
+  border-radius: var(--radio-1);
+  background: var(--c-ambar-suave);
+  color: var(--c-texto);
+}
+
 .controles {
-  display: flex;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.controles .btn {
+  font-size: var(--texto-xs);
+}
+
+.btn.apagado {
+  border-color: var(--c-ambar);
+  background: var(--c-ambar-suave);
+  color: var(--c-ambar);
 }
 </style>

@@ -371,5 +371,6 @@ Eso emite unos 60 mensajes por segundo. En las herramientas del navegador, pesta
 | v1 | 24/11/2026 | Primera versión |
 | v2 | 27/11/2026 | Añadido `anim` a `player:moved` y `remote:positions`. El envío de `client:move` pasa a `services/movimiento.js`, con límite de 10 por segundo. Añadidos los mensajes con el servidor y el ejemplo de movimiento |
 | v3 | 01/12/2026 | Añadido `intercom:state` (Vue → Phaser): `PlazaCanvas.vue` lo reenvía desde el socket y `NaveScene` hace parpadear los intercoms (#91) |
+| v4 | 09/12/2026 | `failure:alarm` y `failure:cleared` ya funcionan: los envía `PlazaCanvas.vue` comparando `server:shipState.averias` con el estado anterior, y `NaveScene` pinta la sala en rojo (parpadea; fija con «reducir movimiento») (#106) |
 
 Si añadís un mensaje nuevo, apuntadlo primero en este documento.

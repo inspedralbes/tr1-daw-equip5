@@ -20,6 +20,11 @@ const nivelIntegridad = computed(() => {
   return 'normal'
 })
 
+// Texto que acompaña al color (el color nunca va solo)
+const textoIntegridad = computed(
+  () => ({ normal: 'Estable', alerta: 'Dañada', critico: 'Crítica' })[nivelIntegridad.value],
+)
+
 const nivelTiempo = computed(() => {
   if (tiempoRestante.value <= 30) return 'critico'
   if (tiempoRestante.value <= 60) return 'alerta'
@@ -73,113 +78,198 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="hud-mision" aria-label="Estado de la misión">
-    <div class="metrica metrica-integridad">
+  <section class="hud" aria-label="Integridad y tiempo de la misión">
+    <div class="metrica metrica-integridad" :class="nivelIntegridad">
       <div class="metrica-cabecera">
-        <span class="metrica-etiqueta">
-          <!-- Icono de Escudo para Integridad -->
-          <svg class="icono" :class="nivelIntegridad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <span class="etiqueta-consola metrica-etiqueta">
+          <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
           Integridad
         </span>
-
-        <div class="metrica-valores">
-          <span v-if="averias.length > 0" class="badge-averia" title="Averías activas">
-            {{ averias.length }} avería{{ averias.length > 1 ? 's' : '' }}
-          </span>
-          <strong class="metrica-numero" :class="nivelIntegridad">
-            {{ integridad }}%
-          </strong>
-        </div>
+        <span class="estado-texto">{{ textoIntegridad }}</span>
       </div>
-
-      <div class="barra-fondo" role="progressbar" :aria-valuenow="integridad" aria-valuemin="0" aria-valuemax="100">
-        <div class="barra-relleno" :class="nivelIntegridad" :style="{ width: `${integridad}%` }"></div>
+      <div class="metrica-cuerpo">
+        <strong class="metrica-numero">{{ integridad }}<small>%</small></strong>
+        <div
+          class="barra"
+          role="progressbar"
+          aria-label="Integridad del casco"
+          :aria-valuenow="integridad"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuetext="`${integridad} %, ${textoIntegridad}`"
+        >
+          <div class="barra-relleno" :style="{ width: `${integridad}%` }"></div>
+        </div>
       </div>
     </div>
 
     <div class="separador" aria-hidden="true"></div>
 
-    <div class="metrica metrica-tiempo">
-      <span class="metrica-etiqueta">
-        <svg class="icono" :class="nivelTiempo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="metrica metrica-tiempo" :class="nivelTiempo">
+      <span class="etiqueta-consola metrica-etiqueta">
+        <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="12" cy="12" r="10" />
           <polyline points="12 6 12 12 16 14" />
         </svg>
         Tiempo
       </span>
-
-      <strong class="reloj-valor" :class="nivelTiempo">
-        {{ tiempoFormateado }}
-      </strong>
+      <strong class="reloj" :aria-label="`Quedan ${tiempoFormateado}`">{{ tiempoFormateado }}</strong>
     </div>
   </section>
 </template>
 
 <style scoped>
-.hud-mision {
+.hud {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-4);
+  flex-shrink: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: rgba(30, 41, 59, 0.9); /* Transparencia para el blur */
+  border: var(--borde);
+  border-radius: var(--radio-2);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.5), inset 0 0 15px rgba(51, 65, 85, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-1);
+  --nivel: var(--c-cian);
+  color: var(--nivel);
+}
+
+.metrica.alerta {
+  --nivel: var(--c-ambar);
+}
+
+.metrica.critico {
+  --nivel: var(--c-rojo);
+}
+
+.metrica-integridad {
+  min-width: 240px;
+}
+
+.metrica-cabecera {
   display: flex;
   align-items: center;
-  gap: 18px;
-  background: #1e293b;
-  color: #f8fafc;
-  border: 2px solid #334155;
-  border-radius: 10px;
-  padding: 10px 18px;
-  font-family: sans-serif;
+  justify-content: space-between;
+  gap: var(--sp-3);
 }
-.metrica { display: flex; flex-direction: column; gap: 6px; }
-.metrica-integridad { min-width: 195px; }
-.metrica-tiempo { min-width: 95px; }
-.metrica-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.metrica-etiqueta { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
-.metrica-valores { display: flex; align-items: center; gap: 6px; }
 
-.badge-averia {
-  font-size: 0.7rem; font-weight: 600; color: #fbbf24; background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 999px; padding: 1px 6px;
+.metrica-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--c-texto-3);
 }
-.metrica-numero { font-size: 0.98rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.reloj-valor { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 
-.normal { color: #34d399; }
-.alerta { color: #fbbf24; }
-.critico { color: #f87171; }
+.icono {
+  width: 14px;
+  height: 14px;
+  color: var(--nivel);
+  flex-shrink: 0;
+}
 
-.barra-fondo { width: 100%; height: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 999px; overflow: hidden; }
-.barra-relleno { height: 100%; border-radius: 999px; transition: width 0.35s ease, background-color 0.25s ease; }
-.barra-relleno.normal { background: #10b981; }
-.barra-relleno.alerta { background: #f59e0b; }
-.barra-relleno.critico { background: #ef4444; }
+.estado-texto {
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
 
-.separador { width: 1px; align-self: stretch; background: #334155; }
-.icono { width: 15px; height: 15px; flex-shrink: 0; }
+.metrica-cuerpo {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
 
+.metrica-numero {
+  min-width: 3.6ch;
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrica-numero small {
+  font-size: var(--texto-sm);
+  margin-left: 2px;
+}
+
+.barra {
+  flex: 1;
+  height: 10px;
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.barra-relleno {
+  height: 100%;
+  background: currentcolor;
+  transition: width 0.35s ease;
+}
+
+.separador {
+  width: 1px;
+  background: var(--c-borde);
+}
+
+.metrica-tiempo {
+  min-width: 112px;
+}
+
+.reloj {
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* --- ANIMACIONES DE ESTADO CRÍTICO (FUSIONADAS) --- */
 @keyframes pulse-critical {
-  0% { opacity: 1; text-shadow: 0 0 5px #ef4444; }
-  50% { opacity: 0.5; text-shadow: 0 0 20px #ef4444; }
-  100% { opacity: 1; text-shadow: 0 0 5px #ef4444; }
+  0% { opacity: 1; text-shadow: 0 0 5px var(--c-rojo); }
+  50% { opacity: 0.5; text-shadow: 0 0 20px var(--c-rojo); }
+  100% { opacity: 1; text-shadow: 0 0 5px var(--c-rojo); }
 }
 
 @keyframes bg-pulse-critical {
-  0% { background-color: #ef4444; box-shadow: 0 0 5px #ef4444; }
-  50% { background-color: #b91c1c; box-shadow: 0 0 15px #ef4444; }
-  100% { background-color: #ef4444; box-shadow: 0 0 5px #ef4444; }
+  0% { background-color: var(--c-rojo); box-shadow: 0 0 5px var(--c-rojo); }
+  50% { background-color: #b91c1c; box-shadow: 0 0 15px var(--c-rojo); }
+  100% { background-color: var(--c-rojo); box-shadow: 0 0 5px var(--c-rojo); }
 }
 
-.critico.metrica-numero, .critico.reloj-valor, .icono.critico {
+.critico .metrica-numero, 
+.critico .reloj, 
+.critico .icono {
   animation: pulse-critical 1s infinite ease-in-out;
 }
 
-.barra-relleno.critico {
+.critico .barra-relleno {
   animation: bg-pulse-critical 1s infinite ease-in-out;
 }
 
-.hud-mision {
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.5), inset 0 0 15px rgba(51, 65, 85, 0.5);
-  backdrop-filter: blur(10px);
-  background: rgba(30, 41, 59, 0.9);
-}
+@media (max-width: 480px) {
+  .hud {
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+  }
 
+  .metrica-integridad {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .metrica-tiempo {
+    min-width: 0;
+  }
+}
 </style>

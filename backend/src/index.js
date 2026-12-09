@@ -19,6 +19,7 @@ import {
 import { salirDeZona } from "./handlers/zonas.js";
 import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
 import { leaveCall } from "./state/llamadas.js";
+import { registrarSalidaJugador } from "./state/stats.js";
 
 import { registerMediaHandlers } from "./handlers/media.js";
 import { registerConsolasHandlers } from "./handlers/consolas.js";
@@ -66,6 +67,7 @@ io.on("connection", (socket) => {
     console.log("Desconectado:", socket.id);
     const room = getRoomOfPlayer(socket.id);
     salirDeZona(socket, room, room?.players.get(socket.id)); // ← nuevo: avisa a los de su zona
+    if (room?.enMision) registrarSalidaJugador(room, socket.id);
     leaveCall(socket.id);
     const roomId = leaveRoom(socket.id);
     avisarSalida(io, roomId, socket.id);

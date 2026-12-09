@@ -230,12 +230,13 @@ Els esdeveniments de zona són el **disparador** de la videotrucada (veure §4).
  
 ### 3.7 Partida (específic d'Alerta Roja)
  
-Contracte pendent d'implementar. Els noms són definitius; els *payloads* marcats «pendent» s'han de definir abans d'implementar-los.
+Els esdeveniments `server:*` ja estan implementats (`backend/src/state/gameLoop.js`); la resta, pendents. Els *payloads* marcats «pendent» s'han de definir abans d'implementar-los.
  
 | Esdeveniment | Dir. | Payload | Efecte | Sprint |
 |---|---|---|---|---|
-| `game:state` | S→C | pendent (oxigen, temps, avaries actives) | Estat global de la nau per al HUD | S3 |
-| `game:failure` | S→C | `{ roomZone, … }` (resta pendent) | Salta una avaria: la sala es posa vermella | S3 |
+| `server:shipState` | S→C | `{ status, timeRemaining, integrity, integrityExact, averias: { id, zoneId, nombre, tipo, mecanica, createdAt }[], averiasActivas, operador, swapRequest, ts }` | Estat de la nau per al HUD. Cada segon (tick) i quan canvia alguna cosa; també dins l'*ack* de `room:enter` | S3 |
+| `server:breakdown` | S→C | `{ averia: { id, zoneId, nombre, tipo, createdAt } }` | Salta una avaria: el HUD l'afegeix a la llista i sona l'alarma (#107). La sala es posa vermella (bus `failure:alarm`, #106) | S3 |
+| `server:breakdownResolved` | S→C | `{ zoneId, nombre }` | Avaria reparada: la sala torna a la normalitat (bus `failure:cleared`) | S3 |
 | `console:open` | C→S | `{ consoleId }` | El jugador prem **E** davant una consola; el servidor comprova que és a la sala de l'avaria | S3 |
 | `panel:data` | S→C | pendent | Dades del panell de reparació (només per a qui és a la sala) | S3 |
 | `manual:open` | C→S | pendent | Demana les pàgines del manual (només al pont) | S3 |

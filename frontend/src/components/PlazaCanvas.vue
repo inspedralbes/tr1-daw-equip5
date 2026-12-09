@@ -21,6 +21,24 @@ const contenedor = ref(null)
 let game = null
 let observer = null
 
+// #106: salas con avería en el último estado, y si Phaser ya está listo para escuchar
+let salasConAveria = new Set()
+let escenaLista = false
+
+function alCambiarEstadoNave(datos) {
+  if (!escenaLista) return // aún no hay escena: llegará otro estado en 1 s
+  const ahora = new Set((datos?.averias ?? []).map((a) => a.zoneId))
+
+  for (const sala of ahora) {
+    if (!salasConAveria.has(sala)) bus.emit('failure:alarm', { roomZone: sala })
+  }
+
+  for (const sala of salasConAveria) {
+    if (!ahora.has(sala)) bus.emit('failure:cleared', { roomZone: sala })
+  }
+  salasConAveria = ahora
+}
+
 function alRecibirElementos(elementos) {
   emit('mapaCargado', elementos)
 }
@@ -42,6 +60,10 @@ function alEscenaLista(posicion) {
     callStore.setConfig({ iceServers: res.data.iceServers })
     // Los que ya estaban en la nave: Phaser crea sus astronautas
     bus.emit('game:init', { myId: user.id, users: res.data.players })
+
+    // #106: ya estamos dentro y Phaser escucha: pintamos las averías que ya había
+    escenaLista = true
+    alCambiarEstadoNave(res.data.shipState)
     enviarMedia(user.media.audio, user.media.video)
   })
 }
@@ -99,6 +121,7 @@ onMounted(() => {
   socket.on('player:correct', alCorregirPosicion)
   socket.on('media:state-changed', alCambiarMedia)
   socket.on('intercom:state', alCambiarIntercom)
+  socket.on('server:shipState', alCambiarEstadoNave)
 
 
   game = new Phaser.Game({
@@ -108,7 +131,7 @@ onMounted(() => {
     // tamaño y FIT lo escala al contenedor manteniendo la proporción.
     width: 1280,
     height: 800,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#0b1420', // = --c-fondo-hundido
     pixelArt: true,
     scale: {
       mode: Phaser.Scale.FIT,
@@ -141,28 +164,35 @@ onUnmounted(() => {
   socket.off('player:correct', alCorregirPosicion)
   socket.off('media:state-changed', alCambiarMedia)
   socket.off('intercom:state', alCambiarIntercom)
+  socket.off('server:shipState', alCambiarEstadoNave)
+  
+  salasConAveria = new Set()
+  escenaLista = false
   players.reset()
 })
 </script>
 
 <template>
-  <div ref="contenedor" class="lienzo-phaser"></div>
+  <div ref="contenedor" class="lienzo-phaser" role="region" aria-label="Mapa de la nave. Muévete con las flechas o W, A, S, D"></div>
 </template>
 
 <style scoped>
-/* Ancho flexible hasta 1280 px y alto calculado con la proporción del mapa (8:5),
-   así no depende de que el padre le dé altura. El marco es un outline (no un border)
-   para que no reste espacio al canvas. */
+/* El hueco del mapa (.nave-mapa) es un contenedor: el lienzo mide lo máximo que
+   cabe con proporción 8:5 (1280×800), sin bandas ni recortes. FIT de Phaser
+   escala el mundo a este tamaño. El marco es un outline para no restar espacio. */
 .lienzo-phaser {
-  width: 100%;
-  max-width: 1280px;
+  width: min(100cqw, 160cqh);
   aspect-ratio: 8 / 5;
-  outline: 2px solid #334155;
-  border-radius: 8px;
+  background: var(--c-fondo-hundido);
+  outline: 1px solid var(--c-borde);
+  border-radius: var(--radio-2);
   overflow: hidden;
 }
+/* En móvil el hueco solo mide ancho: cqh cae a la altura de la ventana,
+   así que el mapa usa todo el ancho sin pasar de 1,6 × el alto visible. */
 
 .lienzo-phaser :deep(canvas) {
   display: block;
+  image-rendering: pixelated;
 }
 </style>

@@ -89,59 +89,90 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="panel-tripulacion" aria-label="Panel de tripulación">
+  <section class="panel tripulacion" aria-labelledby="titulo-tripulacion">
     <div class="panel-cabecera">
-      <div class="cabecera-titulo">
-        <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <h2 id="titulo-tripulacion" class="panel-titulo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
-        <h3>Tripulación ({{ tripulacion.length }})</h3>
-      </div>
-      <span class="contador-libres">{{ totalDisponibles }} disp.</span>
+        Tripulación ({{ tripulacion.length }})
+      </h2>
+      <span class="insignia insignia-cian">{{ totalDisponibles }} disponible{{ totalDisponibles === 1 ? '' : 's' }}</span>
     </div>
 
-    <div class="panel-controles">
-      <div class="campo-busqueda">
-        <svg class="icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-        <input v-model="filtro" type="text" placeholder="Buscar tripulante..." />
-      </div>
-      <label class="filtro-disponibles">
-        <input v-model="soloDisponibles" type="checkbox" /><span>Solo disponibles</span>
+    <div class="controles">
+      <label class="busqueda">
+        <span class="solo-lector">Buscar tripulante por nombre o sala</span>
+        <svg class="icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input v-model="filtro" type="search" placeholder="Buscar por nombre o sala…" />
+      </label>
+
+      <label class="filtro">
+        <input v-model="soloDisponibles" type="checkbox" />
+        <span>Solo disponibles</span>
       </label>
     </div>
 
-    <p v-if="tripulacionFiltrada.length === 0" class="vacio">Nadie coincide.</p>
+    <p v-if="tripulacionFiltrada.length === 0" class="vacio">No hay tripulantes que coincidan.</p>
 
-    <ul v-else class="lista-tripulantes">
-      <li v-for="m in tripulacionFiltrada" :key="m.id" class="item-tripulante" :class="{ 'es-propio': m.esPropio }">
-        <div class="avatar" :style="{ borderColor: m.color }">
+    <ul v-else class="lista">
+      <li
+        v-for="m in tripulacionFiltrada"
+        :key="m.id"
+        class="tripulante"
+        :class="{ 'es-propio': m.esPropio }"
+      >
+        <div class="avatar" :style="{ '--color-jugador': m.color }" aria-hidden="true">
           <span>{{ m.nombre.charAt(0).toUpperCase() }}</span>
-          <span class="punto-estado" :class="m.estado.clase"></span>
+          <span class="punto" :class="m.estado.clase"></span>
         </div>
 
         <div class="datos">
-          <div class="fila-superior">
+          <div class="fila">
             <strong class="nombre">{{ m.nombre }}</strong>
-            <span class="etiqueta-estado" :class="m.estado.clase">{{ m.estado.texto }}</span>
+            <span class="estado" :class="m.estado.clase">{{ m.estado.texto }}</span>
           </div>
           <div class="ubicacion" :class="{ 'en-sala': m.zoneId }">
-            <svg class="icono-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+            <svg class="icono-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
             <span>{{ etiquetaZona(m.zoneId) }}</span>
           </div>
         </div>
 
-        <button 
-          v-if="!m.esPropio" 
-          type="button" 
-          class="btn-ayuda" 
-          :class="{ enviado: avisoEnviadoA === m.id }" 
+        <!-- Botón de ayuda funcional fusionado con el estilo del dev -->
+        <button
+          v-if="!m.esPropio"
+          type="button"
+          class="btn btn-icono btn-ayuda"
+          :class="{ enviado: avisoEnviadoA === m.id }"
+          :disabled="m.estado.clave === 'ausente'"
+          :aria-label="avisoEnviadoA === m.id ? `Aviso enviado a ${m.nombre}` : `Pedir ayuda a ${m.nombre}`"
+          :title="avisoEnviadoA === m.id ? 'Aviso enviado' : 'Pedir ayuda'"
           @click="pedirAyuda(m.id)"
         >
           <span v-if="avisoEnviadoA === m.id" class="txt-btn-ayuda">Enviado</span>
-          <svg v-else class="icono-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" /><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" /><circle cx="12" cy="12" r="2" /><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" /><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" /></svg>
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+          </svg>
         </button>
       </li>
     </ul>
@@ -149,43 +180,237 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.panel-tripulacion { background: #1e293b; color: #f8fafc; border: 2px solid #334155; border-radius: 10px; padding: 14px 16px; font-family: sans-serif; }
-.panel-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #334155; margin-bottom: 10px; }
-.cabecera-titulo { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cabecera-titulo h3 { margin: 0; font-size: 0.98rem; font-weight: 700; color: #f8fafc; white-space: nowrap; }
-.contador-libres { font-size: 0.78rem; font-weight: 600; color: #34d399; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.tripulacion {
+  flex-shrink: 0;
+}
 
-.panel-controles { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.campo-busqueda { display: flex; align-items: center; gap: 6px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; color: #94a3b8; }
-.campo-busqueda:focus-within { border-color: #10b981; }
-.campo-busqueda input { width: 100%; background: transparent; border: none; outline: none; color: #f8fafc; font-size: 0.85rem; }
-.filtro-disponibles { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #cbd5e1; cursor: pointer; }
+.controles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
 
-.lista-tripulantes { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
-.item-tripulante { display: flex; align-items: center; gap: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; }
-.item-tripulante.es-propio { border-color: #10b981; }
+.busqueda {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde-control);
+  border-radius: var(--radio-1);
+  color: var(--c-texto-3);
+}
 
-.avatar { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #94a3b8; background: #1e293b; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
-.punto-estado { position: absolute; bottom: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #0f172a; }
-.punto-estado.estado-disponible, .punto-estado.estado-propio { background: #10b981; }
-.punto-estado.estado-ocupado { background: #f59e0b; }
-.punto-estado.estado-ausente { background: #64748b; }
+.busqueda:focus-within {
+  border-color: var(--c-cian);
+  outline: 2px solid var(--c-cian);
+  outline-offset: 1px;
+}
 
-.datos { flex: 1; min-width: 0; }
-.fila-superior { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.nombre { font-size: 0.88rem; font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.etiqueta-estado { font-size: 0.72rem; font-weight: 600; flex-shrink: 0; }
-.etiqueta-estado.estado-disponible, .etiqueta-estado.estado-propio { color: #34d399; }
-.etiqueta-estado.estado-ocupado { color: #fbbf24; }
-.etiqueta-estado.estado-ausente { color: #94a3b8; }
-.ubicacion { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 0.78rem; color: #94a3b8; }
-.ubicacion.en-sala { color: #cbd5e1; }
+.busqueda input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-2) 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--c-texto);
+  font-size: var(--texto-sm);
+}
 
-.btn-ayuda { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
-.btn-ayuda:hover { border-color: #10b981; color: #34d399; }
-.btn-ayuda.enviado { border-color: #10b981; background: rgba(16, 185, 129, 0.16); color: #34d399; }
-.txt-btn-ayuda { font-size: 0.7rem; font-weight: bold; }
-.vacio { margin: 8px 0 2px; font-size: 0.82rem; color: #94a3b8; text-align: center; }
-.icono { width: 16px; height: 16px; color: #34d399; flex-shrink: 0; }
-.icono-sm, .icono-xs { width: 14px; height: 14px; flex-shrink: 0; }
+.busqueda input::placeholder {
+  color: var(--c-texto-3);
+}
+
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  font-size: var(--texto-sm);
+  color: var(--c-texto-2);
+  cursor: pointer;
+}
+
+.filtro input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--c-cian);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tripulante {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde);
+  border-radius: var(--radio-1);
+}
+
+.tripulante.es-propio {
+  border-color: var(--c-cian);
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 3px solid var(--color-jugador);
+  border-radius: 50%;
+  background: var(--c-superficie);
+  font-size: var(--texto-sm);
+  font-weight: 700;
+}
+
+.punto {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--c-fondo-hundido);
+  border-radius: 2px;
+  background: var(--c-texto-3);
+}
+
+.punto.estado-disponible,
+.punto.estado-propio {
+  background: var(--c-cian);
+}
+
+.punto.estado-ocupado {
+  background: var(--c-ambar);
+}
+
+.datos {
+  flex: 1;
+  min-width: 0;
+}
+
+.fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--texto-sm);
+}
+
+.estado {
+  flex-shrink: 0;
+  font-size: var(--texto-xs);
+  font-weight: 700;
+  color: var(--c-texto-3);
+}
+
+.estado.estado-disponible,
+.estado.estado-propio {
+  color: var(--c-cian);
+}
+
+.estado.estado-ocupado {
+  color: var(--c-ambar);
+}
+
+.ubicacion {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--texto-xs);
+  color: var(--c-texto-3);
+}
+
+.ubicacion.en-sala {
+  color: var(--c-texto-2);
+}
+
+/* Estilos de botón base fusionados */
+.btn-ayuda {
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde);
+  color: var(--c-texto-2);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.btn-ayuda:hover:not(:disabled) {
+  border-color: var(--c-cian);
+  color: var(--c-cian);
+}
+
+.btn-ayuda:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-ayuda.enviado {
+  border-color: var(--c-cian);
+  background: var(--c-cian-suave, rgba(16, 185, 129, 0.16));
+  color: var(--c-cian);
+}
+
+.txt-btn-ayuda {
+  font-size: 0.7rem;
+  font-weight: bold;
+}
+
+.btn-ayuda svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vacio {
+  font-size: var(--texto-sm);
+  color: var(--c-texto-3);
+  text-align: center;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.icono-sm {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.icono-xs {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
 </style>
