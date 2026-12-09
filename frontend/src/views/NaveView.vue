@@ -48,13 +48,22 @@ function alRecibirPanel(datos) {
   errorReparacion.value = ''
 }
 
+// #153: aviso «Sistema reparado» y contador de fallos (para sacudir el panel)
+const avisoReparado = ref(false)
+const fallosReparacion = ref(0)
+let timerReparado = null
+
 function alIntentarReparar(intento) {
   socket.emit('client:repairAttempt', { respuesta: intento }, (res) => {
     if (res?.ok) {
       panelActual.value = null
       errorReparacion.value = ''
+      avisoReparado.value = true
+      clearTimeout(timerReparado)
+      timerReparado = setTimeout(() => (avisoReparado.value = false), 2500)
     } else if (res?.message) {
       errorReparacion.value = res.message
+      fallosReparacion.value++
       reproducir('reparacionError') // Dev: Efecto de sonido
     }
   })
@@ -122,6 +131,7 @@ onBeforeUnmount(() => {
   detenerMovimiento()
   detenerWebRTC()
   detenerSonido() // Dev: Apagar sonido
+  clearTimeout(timerReparado)
   
   socket.off('server:shipState', alRecibirShipState)
   socket.off('server:panelData', alRecibirPanel)
@@ -187,6 +197,9 @@ onBeforeUnmount(() => {
       <ZonaFeedback />
       <div id="interacciones-nave" class="interacciones">
         <Transition name="aparecer">
+          <p v-if="avisoReparado" class="aviso-reparado" role="status">✔ Sistema reparado</p>
+        </Transition>
+        <Transition name="aparecer">
           <button
             v-if="averiaEnMiSala && !panelActual"
             type="button"
@@ -205,6 +218,7 @@ onBeforeUnmount(() => {
       v-if="panelActual"
       :panel="panelActual"
       :error-msg="errorReparacion"
+      :fallos="fallosReparacion"
       @close="panelActual = null"
       @attempt="alIntentarReparar"
     />
@@ -285,6 +299,24 @@ onBeforeUnmount(() => {
 .btn-accion {
   border-color: var(--c-cian);
   background: var(--c-cian-suave);
+}
+
+/* #153: confirmación de reparación */
+.aviso-reparado {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--c-cian);
+  border-radius: var(--radio-1);
+  background: var(--c-cian-suave);
+  color: var(--c-cian);
+  font-weight: 700;
+  animation: latido 0.6s ease-out 1;
+}
+
+@keyframes latido {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
 }
 
 .aparecer-enter-active,

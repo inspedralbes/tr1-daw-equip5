@@ -4,7 +4,8 @@ import { bus } from '@/game/bus'
 
 const props = defineProps({ 
   panel: { type: Object, required: true }, 
-  errorMsg: { type: String, default: '' } 
+  errorMsg: { type: String, default: '' },
+  fallos: { type: Number, default: 0 }, // #153: sube en cada intento fallido
 })
 const emit = defineEmits(['close', 'attempt'])
 
@@ -21,9 +22,20 @@ const dialesValores = ref([])
 const patronValores = ref([])
 const simbolosSeleccionados = ref([])
 
-watch(() => props.errorMsg, (nuevo) => { 
-  feedbackLocal.value = nuevo || '' 
+watch(() => props.errorMsg, (nuevo) => {
+  feedbackLocal.value = nuevo || ''
 })
+
+// #153: en cada intento fallido el panel se sacude una vez. Se mira el contador
+// y no el texto, porque el error puede repetir el mismo mensaje.
+const sacudir = ref(false)
+watch(
+  () => props.fallos,
+  () => {
+    sacudir.value = false
+    requestAnimationFrame(() => (sacudir.value = true)) // reinicia la animación
+  },
+)
 
 watch(() => props.panel, (p) => {
   if (!p) return
@@ -131,11 +143,13 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
     <section
       ref="dialogo"
       class="terminal"
+      :class="{ sacudir }"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reparacion-titulo"
       aria-describedby="reparacion-descripcion"
       tabindex="-1"
+      @animationend="sacudir = false"
     >
       <header class="terminal-cabecera">
         <div class="titulo-grupo">
@@ -327,6 +341,23 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
 </template>
 
 <style scoped>
+/* #153: sacudida corta al fallar (base.css la anula con «reducir movimiento») */
+.terminal.sacudir {
+  animation: sacudida 0.35s ease-in-out 1;
+  border-color: var(--c-rojo);
+}
+
+@keyframes sacudida {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
 .terminal {
   display: flex;
   flex-direction: column;

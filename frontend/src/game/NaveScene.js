@@ -6,6 +6,9 @@ import { crearMapa } from './mapa'
 import AvataresRemotos from './AvataresRemotos'
 import JugadorLocal from './JugadorLocal'
 
+// #153: respeta la preferencia del sistema «reducir movimiento»
+const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 const RADIO_INTERACCION = 56 // px: a esta distancia de una consola aparece [E]
 
 export default class NaveScene extends Phaser.Scene {
@@ -163,19 +166,41 @@ export default class NaveScene extends Phaser.Scene {
       .setStrokeStyle(3, 0xff7777)
       .setDepth(5) // encima del suelo y los muebles, debajo de los jugadores (10)
 
-    // Si el jugador tiene activado "reducir movimiento", el rojo se queda fijo
-    const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!sinMovimiento) {
+    // #153: rótulo «⚠ AVERÍA» encima de la sala
+    const rotulo = this.add
+      .text(zona.x + zona.w / 2, zona.y + 14, '⚠ AVERÍA', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        color: '#ff7777',
+        backgroundColor: '#0b1420',
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(15)
+
+    // Con «reducir movimiento» el rojo y el rótulo se quedan fijos y la cámara no tiembla
+    if (!sinMovimiento()) {
       this.tweens.add({ targets: luz, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 })
+      this.tweens.add({ targets: rotulo, y: rotulo.y - 4, duration: 600, yoyo: true, repeat: -1 })
+      this.cameras.main.shake(250, 0.004) // un solo temblor corto
     }
-    this.alarmas.set(roomZone, luz)
+    this.alarmas.set(roomZone, { luz, rotulo })
   }
 
+  // #153: al reparar, la sala hace un destello cian y se apaga
   apagarAlarma(roomZone) {
-    const luz = this.alarmas.get(roomZone)
-    if (!luz) return
-    this.tweens.killTweensOf(luz)
-    luz.destroy()
+    const alarma = this.alarmas.get(roomZone)
+    if (!alarma) return
     this.alarmas.delete(roomZone)
+    const { luz, rotulo } = alarma
+    this.tweens.killTweensOf([luz, rotulo])
+    rotulo.destroy()
+
+    if (sinMovimiento()) {
+      luz.destroy()
+      return
+    }
+    luz.setFillStyle(0x65d9e8, 0.4).setStrokeStyle(3, 0x65d9e8).setAlpha(1)
+    this.tweens.add({ targets: luz, alpha: 0, duration: 700, onComplete: () => luz.destroy() })
   }
 }
