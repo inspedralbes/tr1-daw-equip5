@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { initStats, registrarAveria, registrarIntentoReparacion, registrarLecturaManual, registrarCambioOperador, finalizeStats } from './stats.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const manualesPath = path.join(__dirname, '../maps/averias-manuales.json')
@@ -76,6 +77,7 @@ export function initMissionState(room, options = {}) {
     endReason: null,
     startedAt: Date.now(),
   }
+  initStats(room)
   return room.mission
 }
 
@@ -116,6 +118,8 @@ export function readManualNote(io, room, playerId) {
   }
 
   m.operador = playerId
+  registrarCambioOperador(room, playerId)
+  registrarLecturaManual(room, playerId)
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
   return { ok: true, log: m.manualLog }
 }
@@ -145,7 +149,8 @@ export function triggerRandomBreakdown(io, room) {
   }
 
   m.averias.push(averia)
-  
+  registrarAveria(room, averia)
+
   m.manualLog.unshift({
     id: averia.id, sala: averia.nombre, titulo: averia.tipo, instrucciones: averia.textoManual, resolved: false, timestamp: Date.now()
   })
@@ -178,6 +183,8 @@ export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
     case 'patron': { const esp = cfg.indicesCorrectos || []; resuelta = Array.isArray(respuesta) && respuesta.length === esp.length && esp.every(i => respuesta.includes(i)); break }
     case 'simbolos': { const esp = cfg.correctos || []; resuelta = Array.isArray(respuesta) && respuesta.length === esp.length && esp.every((sym, idx) => respuesta[idx] === sym); break }
   }
+
+  registrarIntentoReparacion(room, averia.id, playerId, resuelta)
 
   if (!resuelta) return { ok: false, message: 'Error crítico. Parámetros incorrectos.' }
 
@@ -246,7 +253,10 @@ export function finishRoomLoop(io, room, status, reason, onGameOver) {
   const payload = { status, reason, timeRemaining: room.mission.timeRemaining, integrity: Math.round(room.mission.integrity) }
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
   io.to(room.id).emit('game:ended', payload)
-  if (typeof onGameOver === 'function') onGameOver(room, payload)
+
+  const stats = finalizeStats(room, status, reason, room.mission.integrity)
+
+  if (typeof onGameOver === 'function') onGameOver(room, payload, stats)
 }
 export function stopRoomLoop(roomId) {
   const intervalId = activeLoops.get(roomId); if (intervalId) { clearInterval(intervalId); activeLoops.delete(roomId) }

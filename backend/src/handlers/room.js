@@ -4,9 +4,10 @@ import {
   buildShipStatePayload,
   validateRepairAttempt,
   readManualNote,
-  getBreakdownInZone, 
-  buildPanelPayload  
+  getBreakdownInZone,
+  buildPanelPayload
 } from "../state/gameLoop.js";
+import { registrarFinOperador, registrarCambioOperador } from "../state/stats.js";
 import { buildIceServers } from "../services/iceServers.js";
 
 export function avisarSalida(io, roomId, socketId) {
@@ -99,6 +100,7 @@ export function registerRoomHandlers(io, socket) {
     if (room && room.mission && room.mission.operador === socket.id) {
       room.mission.operador = null;
       room.mission.swapRequest = null;
+      registrarFinOperador(room);
       io.to(room.id).emit("server:shipState", buildShipStatePayload(room));
     }
   });
@@ -125,6 +127,7 @@ export function registerRoomHandlers(io, socket) {
 
       if (payload.accept) {
         room.mission.operador = requesterId; // Cede el puesto
+        registrarCambioOperador(room, requesterId);
         io.to(requesterId).emit('server:manualUpdate', room.mission.manualLog);
         io.to(requesterId).emit('client:forceOpenManual');
       }
