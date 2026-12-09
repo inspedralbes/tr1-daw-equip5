@@ -25,7 +25,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-change-me}
       DB_NAME: ${DB_NAME:-bombstation}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - 2daw-network
 
@@ -38,6 +39,11 @@ services:
       POSTGRES_DB: ${DB_NAME:-bombstation}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bombstation} -d ${DB_NAME:-bombstation}"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
     networks:
       - 2daw-network
 
