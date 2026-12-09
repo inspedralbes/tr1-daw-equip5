@@ -72,7 +72,7 @@ function alSalirZona({ zoneId }) {
   if (user.zoneId === zoneId) { user.setZone(null); zonaActual.value = ''; panelActual.value = null }
 }
 
-function reiniciarPartida() {
+ function reiniciarPartida() {
   socket.emit('game:restart-request')
   estadoPartida.value = null
 }
