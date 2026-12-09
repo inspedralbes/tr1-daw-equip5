@@ -1,158 +1,34 @@
-# 🚀 Alerta Roja
-
-Aplicación web multijugador en tiempo real. Sois la tripulación de una nave averiada: os movéis por un mapa 2D, os veis por **videollamada** y tenéis que reparar las averías antes de que se acabe el oxígeno.
+# 📚 Documentación · Alerta Roja
 
 **Equipo TR1:** Claudia · Ilia · Jordi · Kilian
+
+> La instalación, la ejecución, las variables de entorno, la estructura del proyecto y las decisiones de diseño (Vue Router, proximidad en el servidor…) están en el [**README principal**](../README.md).
 
 ---
 
 ## 📖 Índice
 
-1. [Cómo se juega](#-cómo-se-juega)
-2. [Tecnologías](#-tecnologías)
-3. [Estructura del proyecto](#-estructura-del-proyecto)
-4. [Instalación y ejecución](#-instalación-y-ejecución)
-5. [Variables de entorno](#-variables-de-entorno)
-6. [Documentación](#-documentación)
-7. [Decisiones del proyecto](#-decisiones-del-proyecto)
-8. [GitFlow](#-gitflow)
-9. [Guía de commits](#-guía-de-commits)
-10. [Pull requests](#-pull-requests)
+1. [Mapa de la documentación](#-mapa-de-la-documentación)
+2. [GitFlow](#-gitflow)
+3. [Guía de commits](#-guía-de-commits)
+4. [Pull requests](#-pull-requests)
 
 ---
 
-## 🎮 Cómo se juega
-
-1. Escribes tu nombre, eliges el color del traje y pruebas la cámara.
-2. En el **hangar** creas una nave o te unes a una. Cuando todos están listos, el capitán despega.
-3. En la **nave** van saltando averías en las salas y el oxígeno baja.
-4. Quien está en la sala averiada ve el **panel** de reparación, pero el **manual** para resolverlo solo se puede leer en el **puente**. Os tenéis que coordinar:
-   - por **vídeo**, con quien está en tu misma sala;
-   - por el **intercomunicador**, para hablar entre salas.
-5. **Ganáis** si aguantáis hasta el rescate. **Perdéis** si el oxígeno llega a 0.
-6. Al final se muestra un **informe de misión** con los resultados.
-
----
-
-## 🛠 Tecnologías
-
-| Parte | Tecnología |
-|---|---|
-| Interfaz | Vue 3 (`<script setup>`), Vue Router, Pinia |
-| Mapa 2D | Phaser 3 + Tiled |
-| Tiempo real | Node.js + Socket.IO |
-| Vídeo y audio | WebRTC (simple-peer) |
-| Base de datos | SQLite |
-| Despliegue | Docker, Docker Compose, Nginx, Caddy (HTTPS), coturn (TURN) |
-
----
-
-## 📁 Estructura del proyecto
-
-```
-alerta-roja/
-├── frontend/              # Aplicación Vue
-│   ├── src/
-│   │   ├── components/    # PlazaCanvas.vue, VideoPanel.vue, HUD...
-│   │   ├── views/         # Entrada, Hangar, Nave, Informe
-│   │   ├── stores/        # Pinia: user, presence, call, game
-│   │   ├── game/          # Phaser: NaveScene.js, bus.js
-│   │   └── services/      # socket.js
-│   ├── Dockerfile
-│   └── nginx.conf
-├── backend/               # Servidor Node + Socket.IO
-│   ├── src/
-│   ├── data/              # Manuales de averías (JSON) y base de datos
-│   └── Dockerfile
-├── doc/                   # Documentación (diseño, arquitectura, protocolo)
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
-
----
-
-## ▶️ Instalación y ejecución
-
-### Requisitos
-
-- [Docker](https://www.docker.com/) y Docker Compose
-- [Node.js](https://nodejs.org/) 20 o superior (solo para desarrollo sin Docker)
-
-### Opción 1: con Docker (recomendada)
-
-```bash
-git clone <url-del-repositorio>
-cd alerta-roja
-cp .env.example .env        # y rellena los valores
-docker compose up --build
-```
-
-Abre **http://localhost** en el navegador.
-
-### Opción 2: en desarrollo, sin Docker
-
-Abre dos terminales.
-
-```bash
-# Terminal 1: backend
-cd backend
-npm install
-npm run dev
-```
-
-```bash
-# Terminal 2: frontend
-cd frontend
-npm install
-npm run dev
-```
-
-Abre la URL que te indique Vite (normalmente **http://localhost:5173**).
-
-> ⚠️ El navegador solo deja usar la cámara en `localhost` o con **HTTPS**. Para probar desde otro ordenador hace falta HTTPS.
-
-### Probar con varios jugadores
-
-Abre varias pestañas (o una ventana de incógnito) en el mismo ordenador. Cada pestaña es un jugador.
-
----
-
-## 🔐 Variables de entorno
-
-Copia `.env.example` a `.env` y rellénalo. **El fichero `.env` nunca se sube al repositorio.**
-
-| Variable | Para qué sirve | Ejemplo |
-|---|---|---|
-| `BACKEND_PORT` | Puerto del servidor Node | `3000` |
-| `CORS_ORIGIN` | Desde qué URL se permite conectar al servidor | `http://localhost` |
-| `VITE_SOCKET_URL` | URL del servidor para el frontend | `http://localhost:3000` |
-| `DB_PATH` | Ruta del fichero SQLite | `./data/alerta-roja.db` |
-| `TURN_HOST` | IP o dominio público del servidor TURN | `alertaroja.daw.inspedralbes.cat` |
-| `TURN_PORT` | Puerto del servidor TURN | `3478` |
-| `TURN_REALM` | Realm configurado en coturn | `bomb-station` |
-| `TURN_SECRET` | Secreto compartido entre backend y coturn (modo use-auth-secret) | `cambiar-esto` |
-| `DOMAIN` | Dominio para HTTPS (producción) | `alerta-roja.ejemplo.com` |
-
----
-
-## 📚 Documentación
+## 🗂 Mapa de la documentación
 
 | Documento | Contenido |
 |---|---|
-| [Diseño UX/UI](ux/README.md) | Flujo de usuario, wireframes y mapa de la nave |
+| [README principal](../README.md) | Qué es el juego, instalación, ejecución, variables de entorno y justificaciones |
+| [Protocolo de comunicación](protocol.md) | Todos los eventos de Socket.IO y la señalización WebRTC, verificados contra el código |
+| [Diagramas finales](arquitectura/diagramas.md) | Arquitectura, flujo de pantallas, secuencia de una partida, grupos de llamada y estados de la misión |
 | [Bus Vue ↔ Phaser](arquitectura/bus-vue-phaser.md) | Cómo se comunican Vue y Phaser |
-| [Protocolo de comunicación](protocol.md) | Eventos de Socket.IO y señalización WebRTC |
+| [Diseño UX/UI](ux/README.md) | Flujo de usuario, wireframes y mapa de la nave |
+| [Mapa de la nave](mapa/) | Mapa de Tiled (`.tmx`/`.json`) y tileset |
+| [Prototipo en Penpot](penpot/) | Capturas del prototipo gráfico |
+| [Tutorial en vídeo](alerta-roja-tutorial.mp4) | Cómo se juega |
+| [Tecnologías (propuesta inicial)](arquitectura/tecnologies.md) | Documento del kick-off. **Histórico**, el juego final es otro |
 | [Taiga](https://tree.taiga.io/project/kiliangp-tr1) | Backlog, sprints y tareas |
-
----
-
-## 💡 Decisiones del proyecto
-
-- **Vue Router en vez de `v-if`:** cada vista tiene su propia URL (`/`, `/hangar`, `/nave/:id`, `/informe`), el botón "atrás" funciona y podemos impedir entrar en la nave sin haber puesto nombre. Además, al salir de la nave el componente del juego se destruye solo.
-- **El servidor decide en qué sala está cada jugador:** así todos ven lo mismo y nadie puede hacer trampas, por ejemplo ver el panel de una sala sin estar dentro.
-- **Posiciones cada 100 ms:** no enviamos cada píxel de movimiento, para no saturar la red.
-- **Vídeo entre navegadores:** el vídeo no pasa por nuestro servidor. El servidor solo ayuda a que dos navegadores se conecten.
 
 ---
 
