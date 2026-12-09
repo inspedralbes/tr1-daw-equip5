@@ -91,6 +91,12 @@ export default class NaveScene extends Phaser.Scene {
       .setDepth(10)
       .setVisible(false)
 
+    // ---------- #106: luces rojas en las salas con avería ----------
+    this.zonas = zonas
+    this.alarmas = new Map() // sala → rectángulo rojo
+    bus.on('failure:alarm', ({ roomZone }) => this.encenderAlarma(roomZone))
+    bus.on('failure:cleared', ({ roomZone }) => this.apagarAlarma(roomZone))
+
     // Siempre lo último: avisa a Vue de que ya puede mandar 'player:init'
     bus.emit('scene:ready', { x: inicio.x, y: inicio.y })
   }
@@ -144,5 +150,32 @@ export default class NaveScene extends Phaser.Scene {
       }
       sprite.setTint(activo ? 0x4ade80 : 0xffffff) // verde si está activo
     }
+  }
+
+  // #106: rectángulo rojo encima de la sala, parpadeando suave
+  encenderAlarma(roomZone) {
+    if (this.alarmas.has(roomZone)) return
+    const zona = this.zonas.find((z) => z.id === roomZone)
+    if (!zona) return
+
+    const luz = this.add
+      .rectangle(zona.x + zona.w / 2, zona.y + zona.h / 2, zona.w, zona.h, 0xff3b3b, 0.25)
+      .setStrokeStyle(3, 0xff7777)
+      .setDepth(5) // encima del suelo y los muebles, debajo de los jugadores (10)
+
+    // Si el jugador tiene activado "reducir movimiento", el rojo se queda fijo
+    const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!sinMovimiento) {
+      this.tweens.add({ targets: luz, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 })
+    }
+    this.alarmas.set(roomZone, luz)
+  }
+
+  apagarAlarma(roomZone) {
+    const luz = this.alarmas.get(roomZone)
+    if (!luz) return
+    this.tweens.killTweensOf(luz)
+    luz.destroy()
+    this.alarmas.delete(roomZone)
   }
 }
