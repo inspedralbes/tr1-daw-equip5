@@ -155,4 +155,31 @@ onUnmounted(() => {
 
 .separador { width: 1px; align-self: stretch; background: #334155; }
 .icono { width: 15px; height: 15px; flex-shrink: 0; }
+
+@keyframes pulse-critical {
+  0% { opacity: 1; text-shadow: 0 0 5px #ef4444; }
+  50% { opacity: 0.5; text-shadow: 0 0 20px #ef4444; }
+  100% { opacity: 1; text-shadow: 0 0 5px #ef4444; }
+}
+
+@keyframes bg-pulse-critical {
+  0% { background-color: #ef4444; box-shadow: 0 0 5px #ef4444; }
+  50% { background-color: #b91c1c; box-shadow: 0 0 15px #ef4444; }
+  100% { background-color: #ef4444; box-shadow: 0 0 5px #ef4444; }
+}
+
+.critico.metrica-numero, .critico.reloj-valor, .icono.critico {
+  animation: pulse-critical 1s infinite ease-in-out;
+}
+
+.barra-relleno.critico {
+  animation: bg-pulse-critical 1s infinite ease-in-out;
+}
+
+.hud-mision {
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.5), inset 0 0 15px rgba(51, 65, 85, 0.5);
+  backdrop-filter: blur(10px);
+  background: rgba(30, 41, 59, 0.9);
+}
+
 </style>

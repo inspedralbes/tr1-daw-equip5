@@ -95,12 +95,19 @@ export function buildShipStatePayload(room) {
 }
 
 export function buildPanelPayload(averia) {
-  if (!averia) return null
+  if (!averia) return null;
+  
   return {
-    id: averia.id, zoneId: averia.zoneId, sala: averia.nombre, titulo: averia.tipo, mecanica: averia.mecanica, descripcion: averia.descripcion, config: averia.publicConfig,
-    lockedForUser: false, // ELIMINADO EL BLOQUEO: El operador puede reparar libremente
+    id: averia.id, 
+    zoneId: averia.zoneId, 
+    sala: averia.nombre,       
+    titulo: averia.tipo,      
+    mecanica: averia.mecanica, 
+    descripcion: averia.descripcion, 
+    config: averia.publicConfig || {},
+    lockedForUser: false, 
     lockReason: null,
-  }
+  };
 }
 
 export function getBreakdownInZone(room, zoneId) {
@@ -216,17 +223,17 @@ export function startRoomLoop(io, room, onGameOver) {
       mission.nextBreakdownIn = randomInt(BREAKDOWN_INTERVAL_MIN_SEC, BREAKDOWN_INTERVAL_MAX_SEC)
     }
 
-    // DRENAJE DE INTEGRIDAD POR AVERÍAS ACTIVAS
     let drain = 0
     if (mission.averias.length > 0) {
       const extraDrain = mission.averias.reduce((acc, a) => {
         const secs = (Date.now() - a.createdAt) / 1000
-        const multiplier = 1 + Math.floor(secs / 20) * 0.75 // Se multiplica un 75% extra por cada 20s ignorada
-        return acc + ((a.drenajeOxigenoExtra || 0.35) * multiplier)
+        // SUAVIZADO: Sube solo un 20% extra cada 30 segundos ignorada
+        const multiplier = 1 + Math.floor(secs / 30) * 0.20 
+        return acc + ((a.drenajeOxigenoExtra || 0.20) * multiplier)
       }, 0)
       
-      const caosMultiplier = 1 + (mission.averias.length * 0.2)
-      drain = (BASE_INTEGRITY_DRAIN + extraDrain) * caosMultiplier
+      const caosMultiplier = 1 + (mission.averias.length * 0.1)
+      drain = (0.10 + extraDrain) * caosMultiplier
     }
     mission.integrity = Math.max(0, Number((mission.integrity - drain).toFixed(2)))
 

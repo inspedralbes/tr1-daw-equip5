@@ -203,7 +203,22 @@ onUnmounted(() => { window.removeEventListener('keydown', alPulsarTeclaNota); cl
 </template>
 
 <style scoped>
-.banner-relevo { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 20px; background: #1e293b; border: 2px solid #f59e0b; color: #f8fafc; border-radius: 12px; padding: 12px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); z-index: 1050; }
+.banner-relevo { 
+  position: fixed; 
+  top: 80px; 
+  left: 50%; 
+  transform: translateX(-50%); 
+  display: flex; 
+  align-items: center; 
+  gap: 20px; 
+  background: #1e293b; 
+  border: 2px solid #f59e0b; 
+  color: #f8fafc; 
+  border-radius: 12px; 
+  padding: 12px 20px; 
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6); 
+  z-index: 2500; 
+}
 .relevo-info { display: flex; flex-direction: column; gap: 4px; } 
 .relevo-header { display: flex; align-items: center; gap: 6px; }
 .icono-alerta { width: 18px; height: 18px; color: #fbbf24; }

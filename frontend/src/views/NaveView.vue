@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
 import PlazaCanvas from '@/components/PlazaCanvas.vue'
 import ZonaFeedback from '@/components/ZonaFeedback.vue'
 import CrewPanel from '@/components/CrewPanel.vue'
@@ -9,6 +10,7 @@ import AlarmPanel from '@/components/AlarmPanel.vue'
 import ManualNoteModal from '@/components/ManualNoteModal.vue'
 import IntroVideo from '@/components/IntroVideo.vue'
 import RepairPanel from '@/components/RepairPanel.vue'
+import GameOverModal from '@/components/GameOverModal.vue'
 
 import { iniciarMovimiento, detenerMovimiento } from '@/services/movimiento'
 import { socket } from '@/services/socket'
@@ -19,6 +21,7 @@ import { bus } from '@/game/bus'
 
 const user = useUserStore()
 const game = useGameStore()
+const router = useRouter()
 const zonaActual = ref('')
 
 const shipStateGlobal = ref({})
@@ -32,7 +35,6 @@ const averiasGlobales = computed(() => shipStateGlobal.value.averias || [])
 const averiaEnMiSala = computed(() => averiasGlobales.value.find((a) => a.zoneId === user.zoneId))
 
 function pedirPanelConsola() {
-  // ELIMINADO EL BLOQUEO: Cualquiera que pulse E abre la consola, sea Operador o no
   if (averiaEnMiSala.value && !panelActual.value) {
     socket.emit('client:requestPanel')
   }
@@ -70,6 +72,15 @@ function alSalirZona({ zoneId }) {
   if (user.zoneId === zoneId) { user.setZone(null); zonaActual.value = ''; panelActual.value = null }
 }
 
+function reiniciarPartida() {
+  socket.emit('game:restart-request')
+  estadoPartida.value = null
+}
+
+function abandonarNave() {
+  router.push('/') 
+}
+
 onMounted(() => {
   iniciarMovimiento()
   iniciarWebRTC()
@@ -79,9 +90,13 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
   
-  // Manejo de Victoria (Sobrevivir) y Derrota (Nave Destruida)
   socket.on('game:ended', (payload) => {
     estadoPartida.value = payload.status
+  })
+
+  socket.on('game:reset-to-lobby', () => {
+    estadoPartida.value = null
+    shipStateGlobal.value = {} 
   })
   
   window.addEventListener('keydown', alPulsarTeclaNave)
@@ -95,6 +110,8 @@ onBeforeUnmount(() => {
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
+  socket.off('game:ended')
+  socket.off('game:reset-to-lobby')
   window.removeEventListener('keydown', alPulsarTeclaNave)
   bus.off('interact:console', pedirPanelConsola)
 })
@@ -104,15 +121,13 @@ onBeforeUnmount(() => {
   <div class="vista-nave">
     <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
 
-    <!-- PANTALLA FIN DE PARTIDA -->
-    <div v-if="estadoPartida === 'won'" class="pantalla-fin victoria">
-      <h1>¡SUPERVIVENCIA COMPLETADA!</h1>
-      <p>5 minutos de infierno, pero la nave sigue entera.</p>
-    </div>
-    <div v-else-if="estadoPartida === 'lost'" class="pantalla-fin derrota">
-      <h1>INTEGRIDAD CRÍTICA 0%</h1>
-      <p>La nave ha sido destruida.</p>
-    </div>
+    <GameOverModal 
+      v-if="estadoPartida === 'won' || estadoPartida === 'lost'"
+      :status="estadoPartida"
+      :ship-state="shipStateGlobal"
+      @repeat="reiniciarPartida"
+      @leave="abandonarNave"
+    />
     
     <div class="barra-superior-hud">
       <ZonaFeedback />
@@ -158,14 +173,6 @@ onBeforeUnmount(() => {
 }
 .prompt-interaccion:hover { background: #0f172a; transform: translateX(-50%) scale(1.05); }
 .tecla-e { background: #34d399; color: #022c22; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: 900; }
-
-.pantalla-fin {
-  position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;
-}
-.victoria { background: rgba(16, 185, 129, 0.95); }
-.derrota { background: rgba(220, 38, 38, 0.95); }
-.pantalla-fin h1 { font-size: 4rem; text-shadow: 0 4px 20px rgba(0,0,0,0.5); margin: 0; text-align: center; }
-.pantalla-fin p { font-size: 1.5rem; font-weight: 600; text-align: center; }
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s, transform 0.2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; transform: translate(-50%, 20px); }

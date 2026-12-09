@@ -25,7 +25,6 @@ watch(() => props.errorMsg, (nuevo) => {
   feedbackLocal.value = nuevo || '' 
 })
 
-// CRITICAL FIX: Ensure all reactive state is completely reset and correctly initialized when the panel opens.
 watch(() => props.panel, (p) => {
   if (!p) return
   feedbackLocal.value = ''
@@ -63,7 +62,10 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', alPulsarTecla) 
 })
 
-function seleccionarIzquierda(c) { cableSeleccionado.value = cableSeleccionado.value === c ? null : c }
+// MÉTODOS DE REPARACIÓN
+function seleccionarIzquierda(c) { 
+  cableSeleccionado.value = cableSeleccionado.value === c ? null : c 
+}
 function conectarDerecha(d) { 
   if (!cableSeleccionado.value) return
   conexionesCables.value = { ...conexionesCables.value, [cableSeleccionado.value]: d }
@@ -81,7 +83,6 @@ function enviarPin() { emit('attempt', codigoPin.value) }
 
 function alternarInterruptor(n) { interruptoresEstado.value[n] = !interruptoresEstado.value[n] }
 function enviarInterruptores() { emit('attempt', { ...interruptoresEstado.value }) }
-
 function enviarSliders() { emit('attempt', { ...slidersValores.value }) }
 
 function rotarDial(idx) { dialesValores.value[idx] = (dialesValores.value[idx] + 90) % 360 }
@@ -123,20 +124,37 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
       <div class="cuerpo-mecanica">
         <p class="descripcion">{{ panel.descripcion }}</p>
 
+        <!-- MECÁNICA DE CABLES (DISEÑO AMONG US) -->
         <div v-if="panel.mecanica === 'cables'" class="zona-cables">
-          <div class="grid-cables">
-            <div class="columna-cables">
-              <button v-for="c in panel.config?.colores" :key="'izq-'+c" class="borne" :class="{ activo: cableSeleccionado === c, conectado: conexionesCables[c] }" @click="seleccionarIzquierda(c)">
-                <span class="m-color" :style="{background:COLOR_HEX[c]}"></span>{{ c }}
+          <div class="cables-tablero">
+            <!-- Columna Izquierda -->
+            <div class="col-izq">
+              <button 
+                v-for="(c, idx) in panel.config?.colores" :key="'izq-'+c" 
+                class="cable-punto izq" 
+                :class="{ 'activo': cableSeleccionado === c, 'conectado': conexionesCables[c] }" 
+                @click="seleccionarIzquierda(c)"
+              >
+                <div class="cable-strip" :style="{ backgroundColor: COLOR_HEX[c] }"></div>
+                <div class="cable-conector"></div>
               </button>
             </div>
-            <div class="columna-cables">
-              <button v-for="c in panel.config?.colores" :key="'der-'+c" class="borne" :disabled="!cableSeleccionado" @click="conectarDerecha(c)">
-                <span class="m-color" :style="{background:COLOR_HEX[c]}"></span>{{ c }}
+            
+            <!-- Columna Derecha (Desordenada visualmente para mayor desafío) -->
+            <div class="col-der">
+              <button 
+                v-for="(c, idx) in panel.config?.colores" :key="'der-'+c" 
+                class="cable-punto der" 
+                :class="{ 'target-activo': cableSeleccionado }"
+                :disabled="!cableSeleccionado" 
+                @click="conectarDerecha(c)"
+              >
+                <div class="cable-conector"></div>
+                <div class="cable-strip" :style="{ backgroundColor: COLOR_HEX[c] }"></div>
               </button>
             </div>
           </div>
-          <button class="btn-confirmar" @click="enviarCables">Aplicar Puentes</button>
+          <button class="btn-confirmar mt-cables" @click="enviarCables">Conectar</button>
         </div>
 
         <div v-else-if="panel.mecanica === 'secuencia-botones'" class="zona-secuencia">
@@ -234,54 +252,60 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
 .btn-icono-cerrar { background: transparent; border: 1px solid #1e293b; color: #64748b; padding: 5px; cursor: pointer; border-radius: 4px; }
 .btn-icono-cerrar:hover { color: #f8fafc; border-color: #fca5a5; }
 .icono-sm { width: 20px; height: 20px; }
-
 .descripcion { color: #94a3b8; font-size: 0.9rem; margin-bottom: 15px; }
 
-/* Comunes */
+.cables-tablero {
+  display: flex; justify-content: space-between; background: #020617; border: 2px solid #1e293b; border-radius: 8px; padding: 20px;
+}
+.col-izq, .col-der { display: flex; flex-direction: column; gap: 20px; }
+.cable-punto {
+  display: flex; align-items: center; background: transparent; border: none; padding: 0; cursor: pointer; height: 30px; position: relative;
+}
+.cable-strip {
+  width: 40px; height: 16px; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.3); border: 1px solid #000;
+}
+.cable-conector {
+  width: 14px; height: 24px; background: #94a3b8; border: 2px solid #334155; box-shadow: inset -2px 0 0 rgba(255,255,255,0.4); border-radius: 2px;
+}
+.cable-punto.izq.activo .cable-conector { background: #fde047; box-shadow: 0 0 10px #facc15; border-color: #ca8a04; }
+.cable-punto.izq.conectado .cable-strip { opacity: 0.5; }
+.cable-punto.der { opacity: 0.5; }
+.cable-punto.der.target-activo { opacity: 1; animation: pulse-target 1s infinite; cursor: crosshair; }
+.mt-cables { margin-top: 15px; }
+@keyframes pulse-target { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
 .acciones-fila { display: flex; gap: 10px; margin-top: 10px; }
 .btn-confirmar { width: 100%; background: rgba(56, 189, 248, 0.1); color: #38bdf8; border: 1px solid #38bdf8; padding: 10px; font-family: monospace; font-size: 1rem; cursor: pointer; transition: 0.2s; border-radius: 4px; }
 .btn-confirmar:hover { background: #38bdf8; color: #0f172a; }
 .btn-secundario { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 10px; font-family: inherit; cursor: pointer; border-radius: 4px; }
 .visor, .visor-pin, .visor-simbolos { background: #020617; border: 1px solid #1e293b; padding: 12px; text-align: center; color: #38bdf8; margin-bottom: 15px; letter-spacing: 2px; font-size: 1.1rem; border-radius: 4px; }
 
-/* Cables */
-.grid-cables { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
-.columna-cables { display: flex; flex-direction: column; gap: 8px; }
-.borne { display: flex; align-items: center; gap: 8px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 8px; cursor: pointer; border-radius: 4px; }
-.borne.activo { border-color: #38bdf8; background: rgba(56, 189, 248, 0.2); }
-.m-color { width: 12px; height: 12px; border-radius: 50%; }
-
-/* Botones & Teclado */
 .grid-botones-seq { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn-seq, .tecla { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 12px; font-family: monospace; cursor: pointer; border-radius: 4px; }
 .btn-seq:hover, .tecla:hover { border-color: #38bdf8; }
 .teclado-pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 200px; margin: 0 auto; }
 .tecla-borrar { color: #f87171; } .tecla-ok { color: #34d399; border-color: #34d399; }
 
-/* Interruptores y Sliders */
 .fila-interruptor, .fila-slider { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px; border: 1px solid #334155; margin-bottom: 8px; border-radius: 4px; }
 .btn-switch { padding: 5px 15px; background: #0f172a; color: #64748b; border: 1px solid #475569; cursor: pointer; border-radius: 4px; }
 .btn-switch.is-on { background: #34d399; color: #022c22; border-color: #34d399; }
 .slider-cabecera strong { color: #38bdf8; } 
 input[type='range'] { width: 100%; accent-color: #38bdf8; margin-top: 8px; }
 
-/* Diales */
 .grid-diales { display: flex; justify-content: space-around; margin-bottom: 20px; }
 .dial-container { text-align: center; } 
 .dial-label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 8px; }
 .dial-btn { width: 60px; height: 60px; border-radius: 50%; background: #1e293b; border: 2px solid #38bdf8; cursor: pointer; position: relative; transition: transform 0.2s; }
 .dial-marker { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); width: 6px; height: 12px; background: #38bdf8; border-radius: 2px; }
 
-/* Patrón */
 .patron-matriz { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; width: 150px; margin: 0 auto 20px; }
 .patron-btn { width: 45px; height: 45px; background: #1e293b; border: 1px solid #334155; cursor: pointer; border-radius: 4px; }
 .patron-btn.activo { background: #38bdf8; border-color: #bae6fd; box-shadow: 0 0 10px #38bdf8; }
 
-/* Símbolos */
 .sym-slot { margin: 0 10px; font-size: 1.5rem; }
 .grid-simbolos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .sym-btn { background: #1e293b; border: 1px solid #334155; font-size: 1.5rem; padding: 10px; color: #38bdf8; cursor: pointer; border-radius: 4px; }
 .sym-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.2); }
 
-.error-feedback { color: #f87171; text-align: center; margin-top: 15px; }
+.error-feedback { color: #f87171; text-align: center; margin-top: 15px; font-weight: bold; }
 </style>
