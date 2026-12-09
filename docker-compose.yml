@@ -19,6 +19,31 @@ services:
       TURN_HOST: ${TURN_HOST:-localhost}
       TURN_PORT: ${TURN_PORT:-3478}
       TURN_SECRET: ${TURN_SECRET:-change-me}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-bombstation}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me}
+      DB_NAME: ${DB_NAME:-bombstation}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - 2daw-network
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-bombstation}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_DB: ${DB_NAME:-bombstation}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-bombstation} -d ${DB_NAME:-bombstation}"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
     networks:
       - 2daw-network
 
@@ -47,3 +72,6 @@ services:
 networks:
   2daw-network:
     name: 2daw-network
+
+volumes:
+  pgdata:
