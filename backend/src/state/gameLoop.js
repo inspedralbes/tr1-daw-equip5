@@ -175,8 +175,6 @@ export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
   const averia = getBreakdownInZone(room, zoneId)
   if (!averia) return { ok: false, message: 'No hay ninguna avería activa en esta sala.' }
 
-  // ELIMINADO EL BLOQUEO: Cualquiera puede validar un intento, incluido el Operador
-
   let resuelta = false
   const cfg = averia.config
 
@@ -194,6 +192,15 @@ export function validateRepairAttempt(io, room, playerId, zoneId, respuesta) {
   registrarIntentoReparacion(room, averia.id, playerId, resuelta)
 
   if (!resuelta) return { ok: false, message: 'Error crítico. Parámetros incorrectos.' }
+
+  if (room.stats && room.stats.averias) {
+    const averiaGuardada = room.stats.averias.get(averia.id)
+    if (averiaGuardada) {
+      averiaGuardada.resueltaPorId = playerId
+      averiaGuardada.resueltaAt = Date.now()
+      averiaGuardada.tiempoResolucionSeg = Math.round((averiaGuardada.resueltaAt - averiaGuardada.creadaAt) / 1000)
+    }
+  }
 
   m.averias = m.averias.filter((a) => a.id !== averia.id)
   const logItem = m.manualLog.find(l => l.id === averia.id)

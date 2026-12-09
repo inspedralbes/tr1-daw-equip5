@@ -5,7 +5,7 @@ import EntradaView from '@/views/EntradaView.vue'
 import HangarView from '@/views/HangarView.vue'
 import NaveView from '@/views/NaveView.vue'
 import InformeView from '@/views/InformeView.vue'
-
+import SummaryView from '@/views/SummaryView.vue'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -14,6 +14,7 @@ const router = createRouter({
     { path: '/nave/:roomId', name: 'nave', component: () => import('@/views/NaveView.vue'), meta: { necesitaNombre: true, necesitaMision: true } },
     { path: '/informe', name: 'informe', component: InformeView, meta: { necesitaNombre: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
+    { path: '/summary', component: SummaryView }
   ],
 })
 
