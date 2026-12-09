@@ -20,6 +20,8 @@ import { salirDeZona } from "./handlers/zonas.js";
 import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
 import { leaveCall } from "./state/llamadas.js";
 import { registrarSalidaJugador } from "./state/stats.js";
+import { initDb } from "./db/initDb.js";
+import { statsRouter } from "./routes/stats.js";
 
 import { registerMediaHandlers } from "./handlers/media.js";
 import { registerConsolasHandlers } from "./handlers/consolas.js";
@@ -33,6 +35,8 @@ const PORT = process.env.BACKEND_PORT || 3000;
 app.get("/api/estado", (req, res) => {
   res.json({ ok: true });
 });
+
+app.use("/api/stats", statsRouter);
 
 // Manda a todo el mundo quién está conectado al hangar.
 // Las naves van aparte, por lobby:rooms-updated (ver handlers/lobby.js).
@@ -85,6 +89,9 @@ io.on("connection", (socket) => {
 });
 
 iniciarTickPosiciones(io);
+
+initDb()
+  .catch((err) => console.error("No se ha podido preparar la BD de estadísticas:", err.message));
 
 server.listen(PORT, () => {
   console.log(`Servidor en el puerto ${PORT}`);
