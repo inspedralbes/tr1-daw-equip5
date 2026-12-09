@@ -15,3 +15,14 @@
 ## Creados por el equipo (CC0)
 
 - Los dos tiles de suelo del `tileset-nave.png` (fila 5, columnas 3 y 4): suelo liso y suelo con rejilla, hechos con la misma paleta que el pack.
+
+- Los sonidos `alarma`, `reparacion-ok`, `encuentro` y `victoria`, y los zumbidos de `reparacion-error`, generados con código a partir de tonos sintéticos.
+
+## Efectos de sonido
+
+### Sci-Fi Sounds · Kenney
+- **Autor:** [Kenney](https://kenney.nl/)
+- **Pack:** [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds)
+- **Licencia:** CC0 (dominio público).
+- **Archivos usados:** `doorOpen_000` (como `entrar`), `explosionCrunch_001` (como `derrota`) e `impactMetal_004` (como una capa de `reparacion-error`).
+- **Cambios:** recortados, con fundidos de entrada y salida, volumen nivelado y convertidos a mp3.
