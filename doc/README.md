@@ -125,27 +125,6 @@ tipo(parte): descripción corta en presente
 
 `frontend`, `backend`, `phaser`, `webrtc`, `docker`, `docs`
 
-### Ejemplos
-
-✅ **Bien**
-
-```
-feat(backend): envía las posiciones de los jugadores cada 100 ms
-fix(phaser): elimina el avatar cuando un jugador se desconecta
-docs: añade el protocolo de eventos de la partida
-chore(docker): añade el servicio coturn al docker-compose
-feat(frontend): permite entrar sin cámara si se deniega el permiso
-```
-
-❌ **Mal**
-
-```
-cambios
-fix
-arreglado
-asdf
-cosas del lobby
-```
 
 ### Consejos
 
