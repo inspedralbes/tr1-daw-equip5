@@ -3,7 +3,7 @@ import { useCallStore } from '@/stores/call'
 import { useUserStore } from '@/stores/user'
 import { usePlayersStore } from '@/stores/players'
 import { enviarMedia } from '@/services/media'
-import { aplicarEstadoMediaLocal, detenerWebRTC } from '@/services/webrtc'
+import { aplicarEstadoMediaLocal, detenerWebRTC, reintentarMedia, reintentarPeer } from '@/services/webrtc'
 import { socket } from '@/services/socket'
 
 const callStore = useCallStore()
@@ -43,12 +43,23 @@ function salirDeLlamada() {
   detenerWebRTC()
   callStore.leaveCall()
 }
+
+function reintentarCamara() {
+  reintentarMedia()
+}
 </script>
 
 <template>
   <div class="video-panel">
     <p v-if="callStore.permission === 'denied'" class="aviso aviso-bloqueado" role="status">
       Cámara/micrófono bloqueados: los demás tripulantes no podrán verte ni oírte.
+    </p>
+    <p v-else-if="callStore.permission === 'unavailable'" class="aviso aviso-bloqueado" role="status">
+      Este navegador no permite usar cámara ni micrófono aquí (hace falta HTTPS o localhost).
+    </p>
+    <p v-else-if="callStore.permission === 'error'" class="aviso aviso-bloqueado" role="status">
+      No se ha podido acceder a la cámara/micrófono ahora mismo (puede que otra app la esté usando).
+      <button type="button" class="btn" @click="reintentarCamara">Reintentar</button>
     </p>
 
     <!-- Controles de privacidad: el estado se ve en el texto y en el color -->
@@ -153,6 +164,11 @@ function salirDeLlamada() {
       <!-- Vídeos remotos -->
       <div v-for="peer in callStore.peerList" :key="peer.id" class="tarjeta">
         <video v-if="peer.stream" v-stream="peer.stream" class="video" autoplay playsinline />
+        <div v-else-if="peer.connectionState === 'failed'" class="sin-video">
+          <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
+          <small>No se ha podido conectar</small>
+          <button type="button" class="btn" @click="reintentarPeer(peer.id)">Reintentar</button>
+        </div>
         <div v-else class="sin-video">
           <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
           <small>Conectando…</small>

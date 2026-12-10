@@ -9,9 +9,24 @@ import { useUserStore } from '@/stores/user'
 // actúa como initiator: true frente a cada miembro existente.
 
 const STUN_POR_DEFECTO = [{ urls: 'stun:stun.l.google.com:19302' }]
+const TIMEOUT_CONEXION_MS = 15000
+
+// Errores de getUserMedia que de verdad significan "el usuario/navegador lo ha bloqueado".
+// El resto (cámara ocupada, sin dispositivos, etc.) son transitorios: no deben dejar
+// la sesión bloqueada para siempre.
+const ERRORES_PERMISO_DENEGADO = new Set(['NotAllowedError', 'SecurityError'])
 
 const peers = new Map() // peerId -> SimplePeer instance
+const timeoutsConexion = new Map() // peerId -> timeoutId
 let activo = false
+
+function limpiarTimeoutConexion(peerId) {
+  const id = timeoutsConexion.get(peerId)
+  if (id) {
+    clearTimeout(id)
+    timeoutsConexion.delete(peerId)
+  }
+}
 
 function obtenerConfigIce(callStore) {
   const iceServers =
@@ -37,18 +52,38 @@ async function asegurarStreamLocal(callStore) {
     callStore.setLocalStream(stream)
     aplicarEstadoMediaLocal()
     return stream
-  } catch {
+  } catch (errorAV) {
     try {
       const soloAudio = await navigator.mediaDevices.getUserMedia({ audio: true })
       callStore.setPermission('granted')
       callStore.setLocalStream(soloAudio)
       aplicarEstadoMediaLocal()
       return soloAudio
-    } catch {
-      callStore.setPermission('denied')
+    } catch (errorAudio) {
+      const motivo = errorAudio?.name || errorAV?.name || 'desconocido'
+      console.warn('[webrtc] No se ha podido acceder a cámara/micro:', motivo, errorAudio || errorAV)
+      // Solo un bloqueo real del navegador/usuario debe impedir reintentar en la
+      // siguiente llamada; un fallo transitorio (cámara ocupada, sin dispositivo...)
+      // se debe poder reintentar al entrar en la próxima zona.
+      callStore.setPermission(ERRORES_PERMISO_DENEGADO.has(motivo) ? 'denied' : 'error')
       return null
     }
   }
+}
+
+export async function reintentarMedia() {
+  const callStore = useCallStore()
+  if (callStore.permission === 'granted' && callStore.localStream) return callStore.localStream
+  callStore.setPermission('unknown')
+  const stream = await asegurarStreamLocal(callStore)
+  if (stream) {
+    // Re-crea las conexiones existentes para adjuntar el stream recién concedido:
+    // los peers ya creados sin cámara/micro no lo recogerían solos.
+    for (const peerId of [...peers.keys()]) {
+      crearPeer(peerId, true)
+    }
+  }
+  return stream
 }
 
 export function aplicarEstadoMediaLocal() {
@@ -90,6 +125,27 @@ export function crearPeer(peerId, initiator = false) {
 
   peers.set(peerId, peer)
 
+  limpiarTimeoutConexion(peerId)
+  timeoutsConexion.set(
+    peerId,
+    setTimeout(() => {
+      timeoutsConexion.delete(peerId)
+      if (peer.destroyed || peer.connected) return
+      console.warn(`[webrtc] Timeout conectando con ${peerId} (${TIMEOUT_CONEXION_MS}ms), se marca como fallido`)
+      peers.delete(peerId)
+      try {
+        peer.destroy()
+      } catch {
+        // ignorar errores al destruir
+      }
+      callStore.setPeerState(peerId, 'failed')
+    }, TIMEOUT_CONEXION_MS),
+  )
+
+  peer.on('iceStateChange', (iceState) => {
+    console.debug(`[webrtc] ICE con ${peerId}: ${iceState}`)
+  })
+
   peer.on('signal', (data) => {
     if (data.type === 'offer') {
       socket.emit('rtc:offer', { to: peerId, sdp: data })
@@ -101,27 +157,32 @@ export function crearPeer(peerId, initiator = false) {
   })
 
   peer.on('connect', () => {
+    limpiarTimeoutConexion(peerId)
     callStore.setPeerState(peerId, 'connected')
   })
 
   peer.on('stream', (remoteStream) => {
+    limpiarTimeoutConexion(peerId)
     callStore.setPeerStream(peerId, remoteStream)
     callStore.setPeerState(peerId, 'connected')
   })
 
   peer.on('track', (track, remoteStream) => {
     if (remoteStream) {
+      limpiarTimeoutConexion(peerId)
       callStore.setPeerStream(peerId, remoteStream)
       callStore.setPeerState(peerId, 'connected')
     }
   })
 
   peer.on('close', () => {
+    limpiarTimeoutConexion(peerId)
     peers.delete(peerId)
     callStore.removePeer(peerId)
   })
 
   peer.on('error', (err) => {
+    limpiarTimeoutConexion(peerId)
     console.warn(`[webrtc] Error con peer ${peerId}:`, err?.message || err)
     callStore.setPeerState(peerId, 'failed')
     cerrarPeer(peerId, false)
@@ -131,6 +192,7 @@ export function crearPeer(peerId, initiator = false) {
 }
 
 export function cerrarPeer(peerId, notificar = true) {
+  limpiarTimeoutConexion(peerId)
   const peer = peers.get(peerId)
   peers.delete(peerId)
 
@@ -156,6 +218,14 @@ export function cerrarTodasLasLlamadas(notificar = true) {
   }
   const callStore = useCallStore()
   callStore.leaveCall()
+}
+
+// Reintento manual tras un timeout de conexión (#videollamada): vuelve a
+// iniciar la negociación con ese compañero desde cero.
+export function reintentarPeer(peerId) {
+  const callStore = useCallStore()
+  callStore.setPeerState(peerId, 'connecting')
+  crearPeer(peerId, true)
 }
 
 // --- Handlers de eventos de Socket.IO ---
