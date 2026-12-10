@@ -1,0 +1,136 @@
+{
+ "columnas": 8,
+ "total": 49,
+ "tiles": {
+  "vacio": 0,
+  "espacio-0": 1,
+  "espacio-1": 2,
+  "espacio-2": 3,
+  "espacio-3": 4,
+  "espacio-4": 5,
+  "espacio-estrella": 6,
+  "casco-luz-roja": 7,
+  "casco-0": 8,
+  "casco-1": 9,
+  "casco-franja": 10,
+  "tobera": 11,
+  "llama-0": 12,
+  "llama-1": 13,
+  "casco-luz-verde": 14,
+  "umbral": 15,
+  "suelo-pasillo-0": 16,
+  "suelo-pasillo-1": 17,
+  "suelo-reactor-0": 18,
+  "suelo-reactor-1": 19,
+  "suelo-motores-0": 20,
+  "suelo-motores-1": 21,
+  "suelo-puente-0": 22,
+  "suelo-puente-1": 23,
+  "suelo-comunicaciones-0": 24,
+  "suelo-comunicaciones-1": 25,
+  "suelo-soporte-0": 26,
+  "suelo-soporte-1": 27,
+  "suelo-enfermeria-0": 28,
+  "suelo-enfermeria-1": 29,
+  "suelo-bodega-0": 30,
+  "suelo-bodega-1": 31,
+  "pared-0": 32,
+  "pared-1": 33,
+  "pared-2": 34,
+  "pared-3": 35,
+  "pared-4": 36,
+  "pared-5": 37,
+  "pared-6": 38,
+  "pared-7": 39,
+  "pared-8": 40,
+  "pared-9": 41,
+  "pared-10": 42,
+  "pared-11": 43,
+  "pared-12": 44,
+  "pared-13": 45,
+  "pared-14": 46,
+  "pared-15": 47,
+  "bloqueo": 48
+ },
+ "objetos": {
+  "nucleo-reactor": [
+   96,
+   96
+  ],
+  "turbina": [
+   64,
+   64
+  ],
+  "tuberias": [
+   96,
+   32
+  ],
+  "asiento-piloto": [
+   32,
+   32
+  ],
+  "puesto-mando": [
+   32,
+   64
+  ],
+  "ventanal": [
+   32,
+   32
+  ],
+  "radar": [
+   64,
+   32
+  ],
+  "antena": [
+   32,
+   32
+  ],
+  "camilla": [
+   32,
+   64
+  ],
+  "monitor-medico": [
+   32,
+   32
+  ],
+  "botiquin": [
+   32,
+   32
+  ],
+  "tanques-oxigeno": [
+   32,
+   64
+  ],
+  "hidroponia": [
+   32,
+   32
+  ],
+  "caja": [
+   32,
+   32
+  ],
+  "cajas-apiladas": [
+   64,
+   64
+  ],
+  "capsula-escape": [
+   64,
+   32
+  ],
+  "baliza": [
+   32,
+   32
+  ]
+ },
+ "puertas": {
+  "fotogramas": 6,
+  "h": [
+   64,
+   32
+  ],
+  "v": [
+   32,
+   96
+  ]
+ }
+}

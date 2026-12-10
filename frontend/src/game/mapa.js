@@ -1,4 +1,3 @@
-const COLOR_ZONA = 0x10b981
 
 function propiedades(objeto) {
   return (objeto.properties || []).reduce((acc, propiedad) => {
@@ -14,6 +13,7 @@ function extraerObjetos(map) {
   const zonas = []
   const consolas = []
   const intercoms = []
+  const puertas = []
   let spawn = null
 
   for (const objeto of objetos) {
@@ -43,12 +43,21 @@ function extraerObjetos(map) {
         x: objeto.x,
         y: objeto.y,
       })
+    } else if (objeto.type === 'door') {
+      puertas.push({
+        id: objeto.name,
+        orientacion: props.orientacion ?? 'h',
+        x: objeto.x,
+        y: objeto.y,
+        w: objeto.width,
+        h: objeto.height,
+      })
     } else if (objeto.type === 'spawn') {
       spawn = { x: objeto.x, y: objeto.y }
     }
   }
 
-  return { zonas, consolas, intercoms, spawn }
+  return { zonas, consolas, intercoms, puertas, spawn }
 }
 
 function pintarDecoracionColeccion(scene, map) {
@@ -76,12 +85,6 @@ function pintarDecoracionColeccion(scene, map) {
   return imagenes
 }
 
-function etiquetarInteractivo(scene, sprite, etiqueta) {
-  scene.add
-    .text(sprite.x + 16, sprite.y - 6, etiqueta, { fontSize: '12px', color: '#fde68a' })
-    .setOrigin(0.5)
-}
-
 function crearInteractivos(scene, consolas, intercoms) {
   for (const consola of consolas) {
     const sprite = scene.add.sprite(consola.x, consola.y, 'consola', 0).setOrigin(0, 0)
@@ -91,7 +94,6 @@ function crearInteractivos(scene, consolas, intercoms) {
     sprite.setData('roomZone', consola.roomZone)
     scene.physics?.add.existing(sprite, true)
     consola.sprite = sprite
-    etiquetarInteractivo(scene, sprite, consola.id)
   }
 
   for (const intercom of intercoms) {
@@ -101,7 +103,6 @@ function crearInteractivos(scene, consolas, intercoms) {
     sprite.setData('roomZone', intercom.roomZone)
     scene.physics?.add.existing(sprite, true)
     intercom.sprite = sprite
-    etiquetarInteractivo(scene, sprite, intercom.id)
   }
 }
 
@@ -130,37 +131,39 @@ function prepararAnimaciones(scene, map) {
   }
 }
 
-function dibujarZonas(scene, zonas) {
+// Nombre de cada sala pintado sobre su pared de arriba (así nunca tapa muebles ni puertas).
+// Cada sala ya se distingue por su suelo: ya no hace falta un rectángulo de color encima.
+function rotularSalas(scene, zonas) {
   for (const zona of zonas) {
-    const cx = zona.x + zona.w / 2
-    const cy = zona.y + zona.h / 2
-
-    scene.add.rectangle(cx, cy, zona.w, zona.h, COLOR_ZONA, 0.22).setStrokeStyle(2, COLOR_ZONA)
-    scene.add.text(cx, cy, zona.nombre, { fontSize: '13px', color: '#a7f3d0' }).setOrigin(0.5)
+    scene.add
+      .text(zona.x + 8, zona.y - 18, zona.nombre.toUpperCase(), {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#9badb7',
+        letterSpacing: 1,
+      })
+      .setOrigin(0, 0.5)
+      .setAlpha(0.85)
+      .setDepth(1)
   }
-}
-
-function dibujarSpawn(scene, spawn) {
-  if (!spawn) return
-  scene.add.circle(spawn.x, spawn.y, 14, COLOR_ZONA).setStrokeStyle(2, 0xffffff)
 }
 
 export function crearMapa(scene) {
   const map = scene.make.tilemap({ key: 'nave' })
 
-  const tilesetNave = map.addTilesetImage('tileset-nave', 'tileset-nave')
+  // Tileset propio de la nave: espacio, casco, suelos de cada sala y paredes
+  const tilesetCasco = map.addTilesetImage('tileset-casco', 'tileset-casco')
 
-  const suelo = map.createLayer('suelo', tilesetNave, 0, 0)
-  const paredes = map.createLayer('paredes', tilesetNave, 0, 0)
+  const suelo = map.createLayer('suelo', tilesetCasco, 0, 0)
+  const paredes = map.createLayer('paredes', tilesetCasco, 0, 0)
   paredes.setCollisionByExclusion([-1])
 
   pintarDecoracionColeccion(scene, map)
   prepararAnimaciones(scene, map)
 
-  const { zonas, consolas, intercoms, spawn } = extraerObjetos(map)
+  const { zonas, consolas, intercoms, puertas, spawn } = extraerObjetos(map)
   crearInteractivos(scene, consolas, intercoms)
-  dibujarZonas(scene, zonas)
-  dibujarSpawn(scene, spawn)
+  rotularSalas(scene, zonas)
 
   return {
     map,
@@ -169,6 +172,7 @@ export function crearMapa(scene) {
     zonas,
     consolas,
     intercoms,
+    puertas,
     spawn,
   }
 }

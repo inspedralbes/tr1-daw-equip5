@@ -5,9 +5,18 @@ import { crearMapa } from './mapa'
 
 import AvataresRemotos from './AvataresRemotos'
 import JugadorLocal from './JugadorLocal'
+import Puertas from './Puertas'
 
 // #153: respeta la preferencia del sistema «reducir movimiento»
 const sinMovimiento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Imágenes de decoración que usa el mapa (frontend/scripts/mapa/generar_mapa.py)
+const DECORACION = [
+  'servidor', 'rack', 'rejilla-ventilacion', 'franja-peligro', 'extintor', 'senal-radiacion',
+  'senal-peligro', 'panel-energia', 'nucleo-reactor', 'turbina', 'tuberias', 'asiento-piloto',
+  'puesto-mando', 'ventanal', 'radar', 'antena', 'camilla', 'monitor-medico', 'botiquin',
+  'tanques-oxigeno', 'hidroponia', 'caja', 'cajas-apiladas', 'capsula-escape', 'baliza',
+]
 
 const RADIO_INTERACCION = 56 // px: a esta distancia de una consola aparece [E]
 
@@ -19,7 +28,7 @@ export default class NaveScene extends Phaser.Scene {
   preload() {
     this.load.tilemapTiledJSON('nave', '/assets/maps/nave.json')
 
-    this.load.image('tileset-nave', '/assets/tiles/tileset-nave.png')
+    this.load.image('tileset-casco', '/assets/tiles/tileset-casco.png')
     this.load.spritesheet('consola', '/assets/objetos/consola.png', {
       frameWidth: 32,
       frameHeight: 32,
@@ -34,19 +43,26 @@ export default class NaveScene extends Phaser.Scene {
       frameHeight: 32,
     })
 
-    this.load.image('servidor', '/assets/objetos/servidor.png')
-    this.load.image('rack', '/assets/objetos/rack.png')
-    this.load.image('rejilla-ventilacion', '/assets/objetos/rejilla-ventilacion.png')
-    this.load.image('franja-peligro', '/assets/objetos/franja-peligro.png')
-    this.load.image('extintor', '/assets/objetos/extintor.png')
-    this.load.image('senal-radiacion', '/assets/objetos/senal-radiacion.png')
-    this.load.image('senal-peligro', '/assets/objetos/senal-peligro.png')
-    this.load.image('panel-energia', '/assets/objetos/panel-energia.png')
+    // Puertas automáticas: 6 fotogramas de cerrada a abierta
+    this.load.spritesheet('puerta-h', '/assets/objetos/puerta-h.png', {
+      frameWidth: 64,
+      frameHeight: 32,
+    })
+    this.load.spritesheet('puerta-v', '/assets/objetos/puerta-v.png', {
+      frameWidth: 32,
+      frameHeight: 96,
+    })
+
+    // Decoración del mapa (capa «decoracion»): la clave es el nombre del fichero
+    for (const nombre of DECORACION) {
+      this.load.image(nombre, `/assets/objetos/${nombre}.png`)
+    }
   }
 
   create() {
     // Ahora también recogemos paredes, spawn y map (crearMapa ya los devolvía)
-    const { zonas, consolas, intercoms, paredes, spawn, map } = crearMapa(this)
+    const { zonas, consolas, intercoms, puertas, paredes, spawn, map } = crearMapa(this)
+    this.puertas = new Puertas(this, puertas)
 
     const elementos = [
       ...zonas.map((zona) => ({ tipo: 'Zona', nombre: zona.nombre, jugadores: 0 })),
@@ -107,7 +123,15 @@ export default class NaveScene extends Phaser.Scene {
   update(time, delta) {
     this.jugador.update()
     this.remotos.update(delta)
+    this.puertas.update(this.posicionesJugadores())
     this.actualizarConsolaCercana()
+  }
+
+  // Dónde están todos los astronautas (yo y los demás): lo usan las puertas
+  posicionesJugadores() {
+    const posiciones = [this.jugador.sprite]
+    for (const { sprite } of this.remotos.avatares.values()) posiciones.push(sprite)
+    return posiciones
   }
   // #109: busca la consola más cercana, enseña [E] y emite console:interact al pulsarla
   actualizarConsolaCercana() {
