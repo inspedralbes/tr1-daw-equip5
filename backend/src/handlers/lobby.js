@@ -23,19 +23,19 @@ const CREATE_COOLDOWN_MS = 5000;
 const EMPTY_ROOM_TTL_MS = 60_000; 
 
 const MESSAGES = {
-  INVALID_PAYLOAD: "Dades de sala no vàlides",
-  MAP_NOT_FOUND: "El mapa no existeix",
-  ROOM_NOT_FOUND: "Aquesta nau ja no existeix",
-  ROOM_NAME_TAKEN: "Ja hi ha una sala amb aquest nom",
-  TOO_MANY_ROOMS: "Hi ha massa sales creades",
-  RATE_LIMITED: "Espera uns segons abans de crear una altra sala",
-  ROOM_FULL: "La nau està plena",
-  ROOM_IN_MISSION: "Aquesta nau ja ha enlairat",
-  ALREADY_IN_ROOM: "Ja ets en una altra nau",
-  NOT_IN_ROOM: "No ets en cap nau",
-  NOT_CAPTAIN: "Només el capità pot enlairar",
-  NOT_ENOUGH_PLAYERS: "Falten tripulants per enlairar",
-  NOT_EVERYONE_READY: "Encara no esteu tots a punt",
+  INVALID_PAYLOAD: "Datos de la nave no válidos",
+  MAP_NOT_FOUND: "El mapa no existe",
+  ROOM_NOT_FOUND: "Esta nave ya no existe",
+  ROOM_NAME_TAKEN: "Ya hay una nave con ese nombre",
+  TOO_MANY_ROOMS: "Hay demasiadas naves creadas",
+  RATE_LIMITED: "Espera unos segundos antes de crear otra nave",
+  ROOM_FULL: "La nave está llena",
+  ROOM_IN_MISSION: "Esta nave ya ha despegado",
+  ALREADY_IN_ROOM: "Ya estás en otra nave",
+  NOT_IN_ROOM: "No estás en ninguna nave",
+  NOT_CAPTAIN: "Solo el capitán puede despegar",
+  NOT_ENOUGH_PLAYERS: "Faltan tripulantes para despegar",
+  NOT_EVERYONE_READY: "Todavía no estáis todos listos",
 };
 
 const fail = (code) => ({
