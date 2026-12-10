@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { initStats, registrarAveria, registrarIntentoReparacion, registrarLecturaManual, registrarCambioOperador, finalizeStats } from './stats.js'
+import { guardarPartida } from '../db/statsRepository.js' 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const manualesPath = path.join(__dirname, '../maps/averias-manuales.json')
@@ -59,7 +60,16 @@ function generarConfigAleatoria(plantilla) {
   if (plantilla.mecanica === 'simbolos') {
     const todos = ['Δ', 'Ψ', 'Ω', 'Σ', 'Φ', 'Θ', 'Λ', 'Γ']
     const correctos = shuffle(todos).slice(0, 3)
-    return { secretConfig: { correctos }, publicConfig: { opciones: todos.slice(0, 6) }, textoManual: `Runas en ${nombreSala}: ${correctos.join(' -> ')}` }
+    
+    const remaining = todos.filter(sym => !correctos.includes(sym))
+    const wrongOptions = shuffle(remaining).slice(0, 3)
+    const opcionesFinales = shuffle([...correctos, ...wrongOptions])
+
+    return { 
+      secretConfig: { correctos }, 
+      publicConfig: { opciones: opcionesFinales }, 
+      textoManual: `Runas en ${nombreSala}: ${correctos.join(' -> ')}` 
+    }
   }
   return { secretConfig: base, publicConfig: base, textoManual: null }
 }
@@ -241,19 +251,18 @@ export function startRoomLoop(io, room, onGameOver) {
     if (mission.averias.length > 0) {
       const extraDrain = mission.averias.reduce((acc, a) => {
         const secs = (Date.now() - a.createdAt) / 1000
-        // SUAVIZADO: Sube solo un 20% extra cada 30 segundos ignorada
-        const multiplier = 1 + Math.floor(secs / 30) * 0.20
-        return acc + ((a.drenajeOxigenoExtra || 0.20) * multiplier)
+        const multiplier = 1 + Math.floor(secs / 45) * 0.10 
+        return acc + ((a.drenajeOxigenoExtra || 0.15) * multiplier)
       }, 0)
-
-      const caosMultiplier = 1 + (mission.averias.length * 0.1)
-      drain = (0.10 + extraDrain) * caosMultiplier
+      
+      const caosMultiplier = 1 + (mission.averias.length * 0.05)
+      drain = (0.05 + extraDrain) * caosMultiplier
     }
+    
     mission.integrity = Math.max(0, Number((mission.integrity - drain).toFixed(2)))
 
     io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
 
-    // CONDICIÓN DE DERROTA: La integridad baja al 0%
     if (mission.integrity <= 0) return finishRoomLoop(io, room, 'lost', 'ship_destroyed', onGameOver)
   }, TICK_MS)
 
@@ -294,7 +303,6 @@ export function finishRoomLoop(io, room, status, reason, onGameOver) {
   room.mission.endReason = reason
   room.status = 'finished'
 
-  // Finalizar y calcular las estadísticas antes de emitir el evento
   const stats = finalizeStats(
     room,
     status,
@@ -302,7 +310,6 @@ export function finishRoomLoop(io, room, status, reason, onGameOver) {
     room.mission.integrity
   )
 
-  // Preparar los datos del final de partida
   const payload = {
     status,
     reason,
@@ -313,16 +320,19 @@ export function finishRoomLoop(io, room, status, reason, onGameOver) {
 
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
 
-  // Nuevo evento con las estadísticas completas
   io.to(room.id).emit('server:gameOver', payload)
 
-  // Mantener el evento antiguo para compatibilidad
   io.to(room.id).emit('game:ended', payload)
+
+  guardarPartida(stats)
+    .then(id => console.log(`[BD] Partida guardada con éxito (ID: ${id})`))
+    .catch(err => console.error('[BD] Error al guardar la partida:', err))
 
   if (typeof onGameOver === 'function') {
     onGameOver(room, payload, stats)
   }
 }
+
 export function stopRoomLoop(roomId) {
   const intervalId = activeLoops.get(roomId); if (intervalId) { clearInterval(intervalId); activeLoops.delete(roomId) }
 }
