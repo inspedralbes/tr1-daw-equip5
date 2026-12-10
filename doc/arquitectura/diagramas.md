@@ -1,8 +1,8 @@
 # Diagramas finales · Alerta Roja
 
-Versión del **09/12/2026**, hechos a partir del código (no del diseño inicial). Se ven directamente en GitHub (Mermaid). Los nombres de eventos son los de [`protocol.md`](../protocol.md).
+Versión del **10/12/2026**, hechos a partir del código (no del diseño inicial). Se ven directamente en GitHub (Mermaid). Los nombres de eventos son los de [`protocol.md`](../protocol.md).
 
-Índice: [1. Arquitectura](#1-arquitectura-del-sistema) · [2. Pantallas y rutas](#2-pantallas-y-rutas) · [3. Una partida completa](#3-secuencia-de-una-partida) · [4. Reparar una avería](#4-reparar-una-avería-y-el-manual) · [5. Grupos de llamada](#5-grupos-de-llamada) · [6. Estados de la misión](#6-estados-de-la-misión)
+Índice: [1. Arquitectura](#1-arquitectura-del-sistema) · [2. Pantallas y rutas](#2-pantallas-y-rutas) · [3. Una partida completa](#3-secuencia-de-una-partida) · [4. Reparar una avería](#4-reparar-una-avería-y-el-manual) · [5. Grupos de llamada](#5-grupos-de-llamada) · [6. Estados de la misión](#6-estados-de-la-misión) · [7. Modelo de datos](#7-estadísticas-de-partida-modelo-de-datos)
 
 ---
 
@@ -23,8 +23,10 @@ flowchart LR
         direction TB
         NGX["frontend · nginx :80<br/>sirve la SPA<br/>proxy /socket.io y /api"]
         BE["backend · Node + Express + Socket.IO :3000<br/>estado en memoria"]
+        DB[("db · PostgreSQL 16<br/>estadísticas de partidas")]
         COT["coturn :3478<br/>TURN con credenciales temporales"]
-        NGX -- "WebSocket" --> BE
+        NGX -- "WebSocket y /api" --> BE
+        BE -- "al terminar la partida" --> DB
     end
 
     VUE -- "HTTP(S): SPA" --> NGX
@@ -56,6 +58,9 @@ flowchart TB
         GL["gameLoop.js<br/>tick 1 s: tiempo, averías, integridad"]
         MV["movimiento.js<br/>validación"]
     end
+    DBM["db/<br/>pool · schema.sql · statsRepository"]
+    RT["routes/stats.js<br/>GET /api/stats/*"]
+    ST["state/stats.js<br/>estadísticas en memoria"]
     MAP[("maps/nave.json<br/>maps/averias-manuales.json")]
     IDX --> H
     L --> RO
@@ -67,6 +72,9 @@ flowchart TB
     W --> CA
     ZO --> MAP
     GL --> MAP
+    GL --> ST
+    ST -. "al terminar" .-> DBM
+    RT --> DBM
 ```
 
 ---
@@ -93,8 +101,9 @@ flowchart LR
         N4 --> N6["Manual del operador"]
     end
 
-    N -- "game:ended" --> FIN["Resultado en el HUD<br/>victoria / derrota"]
-    FIN --> H
+    N -- "server:gameOver" --> FIN["Modal de fin de partida<br/>victoria / derrota"]
+    FIN -- "Sortir" --> SUM["/summary<br/>estadísticas globales (BD)"]
+    FIN -. "Repetir (no implementado)" .-> N
     N -- "Salir" --> H
 
     G{{"Guards de Vue Router<br/>sin nombre → /<br/>/nave/:id sin game:started de esa nave → /hangar<br/>ruta desconocida → /"}}
@@ -102,7 +111,7 @@ flowchart LR
     G -.-> N
 ```
 
-> `/informe` está definido en el router pero **aún no tiene pantalla de informe** (hoy reutiliza la vista de entrada) y nada navega a ella. Al terminar, el resultado se muestra en el HUD.
+> `/informe` sigue definido en el router pero es una copia de la vista de entrada y nada navega a ella. El informe real es **`/summary`**, aunque el MVP que muestra es de prueba (aleatorio). `/summary` no está protegida por el *guard* de nombre.
 
 ---
 
@@ -115,6 +124,7 @@ sequenceDiagram
     participant J as Otro jugador
     participant S as Servidor
     participant Lp as Bucle de partida (1 s)
+    participant DB as PostgreSQL
 
     C->>S: user:hello { name, avatar }
     J->>S: user:hello { name, avatar }
@@ -149,12 +159,14 @@ sequenceDiagram
     Lp-)J: server:breakdown
     Note over C,J: ... reparación (diagrama 4) ...
     alt 300 s sin que la integridad llegue a 0
-        Lp-)C: game:ended { status: won, reason: survived }
-        Lp-)J: game:ended { status: won, reason: survived }
+        Lp-)C: server:gameOver { status: won, stats }
+        Lp-)J: server:gameOver { status: won, stats }
     else integridad = 0
-        Lp-)C: game:ended { status: lost, reason: ship_destroyed }
-        Lp-)J: game:ended { status: lost, reason: ship_destroyed }
+        Lp-)C: server:gameOver { status: lost, stats }
+        Lp-)J: server:gameOver { status: lost, stats }
     end
+    Lp->>DB: guardarPartida(stats) en una transacción
+    Note over C,J: el modal de fin de partida enseña el resultado
 ```
 
 ---
@@ -235,7 +247,7 @@ flowchart TB
 
 ## 6. Estados de la misión
 
-Los eventos que provocan cada cambio: `lobby:create-room`, `lobby:start-game`, `intro:skip`, `server:breakdown`, `server:breakdownResolved` y `game:ended`.
+Los eventos que provocan cada cambio: `lobby:create-room`, `lobby:start-game`, `intro:skip`, `server:breakdown`, `server:breakdownResolved` y `server:gameOver`.
 
 ```mermaid
 stateDiagram-v2
@@ -257,4 +269,58 @@ stateDiagram-v2
     Jugando --> Perdida : integridad a 0
     Ganada --> [*]
     Perdida --> [*]
+```
+
+---
+
+## 7. Estadísticas de partida (modelo de datos)
+
+Lo que se recoge en memoria durante la partida (`state/stats.js`) se vuelca a PostgreSQL al terminar. Diagrama original del equipo: [`estadisticas-er.png`](estadisticas-er.png).
+
+```mermaid
+erDiagram
+    partidas ||--o{ jugadores_partida : tiene
+    partidas ||--o{ averias : tiene
+    averias ||--o{ intentos_reparacion : recibe
+    jugadores_partida ||--o{ intentos_reparacion : realiza
+    jugadores_partida ||--o{ averias : resuelve
+
+    partidas {
+        int id PK
+        string room_id
+        string map_id
+        timestamptz iniciada_at
+        timestamptz finalizada_at
+        int duracion_seg
+        string resultado "won o lost"
+        string motivo "survived o ship_destroyed"
+        numeric integridad_final
+        int num_jugadores
+    }
+    jugadores_partida {
+        int id PK
+        int partida_id FK
+        string player_name
+        int tiempo_conectado_seg
+        int tiempo_operador_seg
+        int lecturas_manual
+    }
+    averias {
+        int id PK
+        int partida_id FK
+        string template_id
+        string zona_id
+        string mecanica
+        timestamptz creada_at
+        timestamptz resuelta_at
+        int tiempo_resolucion_seg
+        int resuelta_por_id FK
+    }
+    intentos_reparacion {
+        int id PK
+        int averia_id FK
+        int jugador_partida_id FK
+        boolean exito
+        timestamptz creada_at
+    }
 ```
