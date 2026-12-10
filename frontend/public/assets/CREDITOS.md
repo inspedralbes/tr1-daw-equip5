@@ -14,6 +14,8 @@
 
 ## Creados por el equipo (CC0)
 
+- `tiles/tileset-casco.png` (casco, suelos de cada sala y paredes) y los objetos del mapa nuevo (`nucleo-reactor`, `turbina`, `radar`, `camilla`, `capsula-escape`… y las puertas animadas `puerta-h` / `puerta-v`), dibujados con código en `frontend/scripts/mapa/generar_sprites.py` con la paleta del pack.
+
 - Los dos tiles de suelo del `tileset-nave.png` (fila 5, columnas 3 y 4): suelo liso y suelo con rejilla, hechos con la misma paleta que el pack.
 
 - Los sonidos `alarma`, `reparacion-ok`, `encuentro` y `victoria`, y los zumbidos de `reparacion-error`, generados con código a partir de tonos sintéticos.
