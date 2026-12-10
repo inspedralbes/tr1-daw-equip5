@@ -53,6 +53,8 @@ async function asegurarStreamLocal(callStore) {
     aplicarEstadoMediaLocal()
     return stream
   } catch (errorAV) {
+    // Sin micro (o sin cámara) no debe tirar toda la llamada: igual que en
+    // CamaraPreview.vue, si falla el combo probamos solo audio y luego solo vídeo.
     try {
       const soloAudio = await navigator.mediaDevices.getUserMedia({ audio: true })
       callStore.setPermission('granted')
@@ -60,13 +62,21 @@ async function asegurarStreamLocal(callStore) {
       aplicarEstadoMediaLocal()
       return soloAudio
     } catch (errorAudio) {
-      const motivo = errorAudio?.name || errorAV?.name || 'desconocido'
-      console.warn('[webrtc] No se ha podido acceder a cámara/micro:', motivo, errorAudio || errorAV)
-      // Solo un bloqueo real del navegador/usuario debe impedir reintentar en la
-      // siguiente llamada; un fallo transitorio (cámara ocupada, sin dispositivo...)
-      // se debe poder reintentar al entrar en la próxima zona.
-      callStore.setPermission(ERRORES_PERMISO_DENEGADO.has(motivo) ? 'denied' : 'error')
-      return null
+      try {
+        const soloVideo = await navigator.mediaDevices.getUserMedia({ video: true })
+        callStore.setPermission('granted')
+        callStore.setLocalStream(soloVideo)
+        aplicarEstadoMediaLocal()
+        return soloVideo
+      } catch (errorVideo) {
+        const motivo = errorVideo?.name || errorAudio?.name || errorAV?.name || 'desconocido'
+        console.warn('[webrtc] No se ha podido acceder a cámara/micro:', motivo, errorVideo || errorAudio || errorAV)
+        // Solo un bloqueo real del navegador/usuario debe impedir reintentar en la
+        // siguiente llamada; un fallo transitorio (cámara ocupada, sin dispositivo...)
+        // se debe poder reintentar al entrar en la próxima zona.
+        callStore.setPermission(ERRORES_PERMISO_DENEGADO.has(motivo) ? 'denied' : 'error')
+        return null
+      }
     }
   }
 }
