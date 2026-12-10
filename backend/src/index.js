@@ -18,6 +18,7 @@ import {
 
 import { salirDeZona } from "./handlers/zonas.js";
 import { leaveRoom, getRoomOfPlayer } from "./state/rooms.js";
+import { stopRoomLoop } from "./state/gameLoop.js";
 import { leaveCall } from "./state/llamadas.js";
 import { registrarSalidaJugador } from "./state/stats.js";
 import { initDb } from "./db/initDb.js";
@@ -73,7 +74,14 @@ io.on("connection", (socket) => {
     salirDeZona(socket, room, room?.players.get(socket.id)); // ← nuevo: avisa a los de su zona
     if (room?.enMision) registrarSalidaJugador(room, socket.id);
     leaveCall(socket.id);
+
     const roomId = leaveRoom(socket.id);
+
+    // Si se ha marchado el último jugador, detener el temporizador
+    if (room && room.players.size === 0) {
+      stopRoomLoop(room.id);
+    }
+
     avisarSalida(io, roomId, socket.id);
     // Si se va durante la introducción, el resto puede quedarse esperando su voto: recalculamos
     if (room && room.enMision && room.players.size > 0) {

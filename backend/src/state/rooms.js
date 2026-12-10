@@ -21,14 +21,14 @@ function newRoom({ id, name, mapId, maxPlayers, permanent }) {
     name,
     mapId,
     maxPlayers,
-    permanent,                
-    capitanId: null,           
-    enMision: false,           
-    endsAt: null,             
-    ship: null,        
-    players: new Map(),       
+    permanent,
+    capitanId: null,
+    enMision: false,
+    endsAt: null,
+    ship: null,
+    players: new Map(),
     objects: new Map((map?.objects ?? []).map((o) => [o.id, structuredClone(o)])),
-    introSkips: new Set()     
+    introSkips: new Set()
   }
 }
 
@@ -93,7 +93,7 @@ export function joinRoom(roomId, usuario) {
 
 // Actualiza el estado de micro/cámara del jugador.
 // Retorna { room, player, changed } o { error: <codi> }. `changed` és false si no canvia res.
-export function setMedia( socketId, datos) {
+export function setMedia(socketId, datos) {
   const room = getRoomOfPlayer(socketId)
   const jugador = room?.players.get(socketId)
   if (!jugador) return { error: 'NOT_IN_ROOM' }
@@ -133,13 +133,25 @@ export function leaveRoom(socketId) {
   room.introSkips.delete(socketId)
 
   if (room.players.size === 0) {
+    // Limpiar los datos de la partida anterior
     room.capitanId = null
     room.enMision = false
     room.endsAt = null
     room.ship = null
+    room.mission = null
+    room.stats = null
+    delete room.status
+
+    // Reiniciar los votos de introducción
+    room.introSkips = new Set()
+
+    // Restaurar los objetos originales del mapa
     const map = maps.get(room.mapId)
-    room.objects = new Map(map.objects.map((o) => [o.id, structuredClone(o)]))
-    deleteRoomIfEmpty(roomId)   // las no permanentes se borran; las permanentes quedan como nuevas
+    room.objects = new Map(
+      (map?.objects ?? []).map((o) => [o.id, structuredClone(o)])
+    )
+
+    deleteRoomIfEmpty(roomId)
   } else if (eraCapitan) {
     room.capitanId = room.players.keys().next().value
   }
