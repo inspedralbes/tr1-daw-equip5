@@ -20,7 +20,7 @@ const BREAKDOWN_INTERVAL_MAX_SEC = 25
 const activeLoops = new Map()
 
 function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min }
-function shuffle(arr) { const copy = [...arr]; for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]] } return copy }
+function shuffle(arr) { const copy = [...arr]; for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[copy[i], copy[j]] = [copy[j], copy[i]] } return copy }
 
 function generarConfigAleatoria(plantilla) {
   const base = JSON.parse(JSON.stringify(plantilla.config || {}))
@@ -42,9 +42,9 @@ function generarConfigAleatoria(plantilla) {
     return { secretConfig: { ...base, estadoCorrecto }, publicConfig: { interruptores: base.interruptores }, textoManual: `Palancas en ${nombreSala}: ${detalles.join(' | ')}` }
   }
   if (plantilla.mecanica === 'sliders') {
-    const controlesConObjetivo = (base.controles || []).map((c) => { const obj = randomInt(Math.ceil(c.min/5), Math.floor(c.max/5)) * 5; return { ...c, objetivo: obj } })
+    const controlesConObjetivo = (base.controles || []).map((c) => { const obj = randomInt(Math.ceil(c.min / 5), Math.floor(c.max / 5)) * 5; return { ...c, objetivo: obj } })
     const detalles = controlesConObjetivo.map((c) => `${c.etiqueta}:${c.objetivo}`)
-    return { secretConfig: { ...base, controles: controlesConObjetivo }, publicConfig: { controles: controlesConObjetivo.map(({id,etiqueta,min,max}) => ({id,etiqueta,min,max})) }, textoManual: `Calibración ${nombreSala}: ${detalles.join(' | ')}` }
+    return { secretConfig: { ...base, controles: controlesConObjetivo }, publicConfig: { controles: controlesConObjetivo.map(({ id, etiqueta, min, max }) => ({ id, etiqueta, min, max })) }, textoManual: `Calibración ${nombreSala}: ${detalles.join(' | ')}` }
   }
   if (plantilla.mecanica === 'diales') {
     const diales = base.diales || ['Dial A', 'Dial B', 'Dial C']
@@ -53,8 +53,8 @@ function generarConfigAleatoria(plantilla) {
     return { secretConfig: { correctos }, publicConfig: { diales }, textoManual: `Diales en ${nombreSala}: ${det.join(', ')}` }
   }
   if (plantilla.mecanica === 'patron') {
-    const indices = shuffle([0,1,2,3,4,5,6,7,8]).slice(0, 4).sort()
-    return { secretConfig: { indicesCorrectos: indices }, publicConfig: { celdas: 9 }, textoManual: `Matriz en ${nombreSala}. Nodos activos: ${indices.map(i=>i+1).join(', ')}` }
+    const indices = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, 4).sort()
+    return { secretConfig: { indicesCorrectos: indices }, publicConfig: { celdas: 9 }, textoManual: `Matriz en ${nombreSala}. Nodos activos: ${indices.map(i => i + 1).join(', ')}` }
   }
   if (plantilla.mecanica === 'simbolos') {
     const todos = ['Δ', 'Ψ', 'Ω', 'Σ', 'Φ', 'Θ', 'Λ', 'Γ']
@@ -70,7 +70,7 @@ export function initMissionState(room, options = {}) {
     timeRemaining: options.durationSec ?? SURVIVAL_TIME_SEC,
     integrity: MAX_INTEGRITY, // Empieza al 100%
     averias: [],
-    manualLog: [], 
+    manualLog: [],
     operador: null, // Solo puede haber un operador a la vez
     swapRequest: null,
     nextBreakdownIn: options.firstBreakdownSec ?? BREAKDOWN_FIRST_DELAY_SEC,
@@ -98,16 +98,16 @@ export function buildShipStatePayload(room) {
 
 export function buildPanelPayload(averia) {
   if (!averia) return null;
-  
+
   return {
-    id: averia.id, 
-    zoneId: averia.zoneId, 
-    sala: averia.nombre,       
-    titulo: averia.tipo,      
-    mecanica: averia.mecanica, 
-    descripcion: averia.descripcion, 
+    id: averia.id,
+    zoneId: averia.zoneId,
+    sala: averia.nombre,
+    titulo: averia.tipo,
+    mecanica: averia.mecanica,
+    descripcion: averia.descripcion,
     config: averia.publicConfig || {},
-    lockedForUser: false, 
+    lockedForUser: false,
     lockReason: null,
   };
 }
@@ -134,11 +134,11 @@ export function readManualNote(io, room, playerId) {
 export function triggerRandomBreakdown(io, room) {
   const m = room?.mission
   if (!m || m.status !== 'playing') return null
-  
+
   // LÍMITE EXACTO: Jugadores - 1 (con un mínimo de 1 para que el juego no se pare si estás solo probando)
   const activePlayers = Math.max(1, room.players.size)
   const maxActiveBreakdowns = Math.max(1, activePlayers - 1)
-  
+
   if (m.averias.length >= maxActiveBreakdowns) return null
 
   const zonasOcupadas = new Set(m.averias.map((a) => a.zoneId))
@@ -147,7 +147,7 @@ export function triggerRandomBreakdown(io, room) {
 
   const plantilla = disponibles[Math.floor(Math.random() * disponibles.length)]
   const { secretConfig, publicConfig, textoManual } = generarConfigAleatoria(plantilla)
-  
+
   const averia = {
     id: `${plantilla.id}-${Date.now()}`,
     templateId: plantilla.id, zoneId: plantilla.zoneId, nombre: plantilla.sala, tipo: plantilla.titulo, mecanica: plantilla.mecanica, descripcion: plantilla.descripcion, textoManual,
@@ -164,9 +164,9 @@ export function triggerRandomBreakdown(io, room) {
 
   io.to(room.id).emit('server:breakdown', { averia: { id: averia.id, zoneId: averia.zoneId, nombre: averia.nombre, tipo: averia.tipo, createdAt: averia.createdAt } })
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
-  
+
   if (m.operador) io.to(m.operador).emit('server:manualUpdate', m.manualLog)
-  
+
   return averia
 }
 
@@ -225,7 +225,7 @@ export function startRoomLoop(io, room, onGameOver) {
     if (!mission || mission.status !== 'playing' || room.players.size === 0) return stopRoomLoop(room.id)
 
     mission.timeRemaining = Math.max(0, mission.timeRemaining - 1)
-    
+
     // CONDICIÓN DE VICTORIA: Si aguantan 5 minutos
     if (mission.timeRemaining <= 0) {
       return finishRoomLoop(io, room, 'won', 'survived', onGameOver)
@@ -242,10 +242,10 @@ export function startRoomLoop(io, room, onGameOver) {
       const extraDrain = mission.averias.reduce((acc, a) => {
         const secs = (Date.now() - a.createdAt) / 1000
         // SUAVIZADO: Sube solo un 20% extra cada 30 segundos ignorada
-        const multiplier = 1 + Math.floor(secs / 30) * 0.20 
+        const multiplier = 1 + Math.floor(secs / 30) * 0.20
         return acc + ((a.drenajeOxigenoExtra || 0.20) * multiplier)
       }, 0)
-      
+
       const caosMultiplier = 1 + (mission.averias.length * 0.1)
       drain = (0.10 + extraDrain) * caosMultiplier
     }
@@ -259,18 +259,69 @@ export function startRoomLoop(io, room, onGameOver) {
 
   activeLoops.set(room.id, intervalId)
 }
+function serializarStats(stats) {
+  if (!stats) return null
 
+  return {
+    roomId: stats.roomId,
+    mapId: stats.mapId,
+    iniciadaAt: stats.iniciadaAt,
+    finalizadaAt: stats.finalizadaAt,
+    duracionSeg: stats.duracionSeg,
+    resultado: stats.resultado,
+    motivo: stats.motivo,
+    integridadFinal: stats.integridadFinal,
+
+    jugadores: Array.from(stats.jugadores, ([playerId, jugador]) => ({
+      playerId,
+      ...jugador,
+    })),
+
+    averias: Array.from(stats.averias, ([averiaId, averia]) => ({
+      averiaId,
+      ...averia,
+    })),
+
+    intentos: stats.intentos,
+  }
+}
 export function finishRoomLoop(io, room, status, reason, onGameOver) {
   stopRoomLoop(room?.id)
+
   if (!room?.mission) return
-  room.mission.status = status; room.mission.endReason = reason; room.status = 'finished'
-  const payload = { status, reason, timeRemaining: room.mission.timeRemaining, integrity: Math.round(room.mission.integrity) }
+
+  room.mission.status = status
+  room.mission.endReason = reason
+  room.status = 'finished'
+
+  // Finalizar y calcular las estadísticas antes de emitir el evento
+  const stats = finalizeStats(
+    room,
+    status,
+    reason,
+    room.mission.integrity
+  )
+
+  // Preparar los datos del final de partida
+  const payload = {
+    status,
+    reason,
+    timeRemaining: room.mission.timeRemaining,
+    integrity: Math.round(room.mission.integrity),
+    stats: serializarStats(stats),
+  }
+
   io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
+
+  // Nuevo evento con las estadísticas completas
+  io.to(room.id).emit('server:gameOver', payload)
+
+  // Mantener el evento antiguo para compatibilidad
   io.to(room.id).emit('game:ended', payload)
 
-  const stats = finalizeStats(room, status, reason, room.mission.integrity)
-
-  if (typeof onGameOver === 'function') onGameOver(room, payload, stats)
+  if (typeof onGameOver === 'function') {
+    onGameOver(room, payload, stats)
+  }
 }
 export function stopRoomLoop(roomId) {
   const intervalId = activeLoops.get(roomId); if (intervalId) { clearInterval(intervalId); activeLoops.delete(roomId) }

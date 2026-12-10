@@ -65,7 +65,7 @@ export function reproducir(nombre) {
 
   // El navegador rechaza el play() si no hay sonido o no se ha interactuado
   // con la página. No es un error del juego, así que se ignora.
-  copia.play().catch(() => {})
+  copia.play().catch(() => { })
 }
 
 // --- Enganche a los eventos del juego ------------------------------------------
@@ -108,7 +108,7 @@ export function iniciarSonido() {
   socket.on('server:breakdown', alAparecerAveria)
   socket.on('server:breakdownResolved', alResolverseAveria)
   socket.on('zone:member-joined', alLlegarAlguien)
-  socket.on('game:ended', alTerminarPartida)
+  socket.on('server:gameOver', alTerminarPartida)
 }
 
 export function detenerSonido() {
@@ -118,5 +118,5 @@ export function detenerSonido() {
   socket.off('server:breakdown', alAparecerAveria)
   socket.off('server:breakdownResolved', alResolverseAveria)
   socket.off('zone:member-joined', alLlegarAlguien)
-  socket.off('game:ended', alTerminarPartida)
+  socket.off('server:gameOver', alTerminarPartida)
 }
