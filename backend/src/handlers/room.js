@@ -4,9 +4,10 @@ import {
   buildShipStatePayload,
   validateRepairAttempt,
   readManualNote,
-  getBreakdownInZone, 
-  buildPanelPayload  
+  getBreakdownInZone,
+  buildPanelPayload
 } from "../state/gameLoop.js";
+import { registrarFinOperador, registrarCambioOperador } from "../state/stats.js";
 import { buildIceServers } from "../services/iceServers.js";
 
 export function avisarSalida(io, roomId, socketId) {
@@ -49,7 +50,25 @@ export function registerRoomHandlers(io, socket) {
     if (!room || !yo) return;
 
     const averia = getBreakdownInZone(room, yo.zoneId);
-    if (averia) socket.emit("server:panelData", buildPanelPayload(averia));
+    
+    if (averia) {
+      const payload = buildPanelPayload(averia);
+      
+      if (!payload || !payload.mecanica) {
+        socket.emit("server:panelData", {
+          id: averia.id,
+          zoneId: averia.zoneId,
+          sala: averia.nombre || yo.zoneId,
+          titulo: averia.tipo || "Avería Crítica",
+          mecanica: averia.mecanica,
+          descripcion: averia.descripcion || "Reparación requerida.",
+          config: averia.publicConfig || {},
+          lockedForUser: false
+        });
+      } else {
+        socket.emit("server:panelData", payload);
+      }
+    }
   });
 
   // Extraemos el callback dinámicamente para evitar bloqueos
@@ -93,12 +112,13 @@ export function registerRoomHandlers(io, socket) {
     });
   });
 
-  // --- EVENTOS DEL OPERADOR QUE SE HABÍAN BORRADO ---
+  // --- EVENTOS DEL OPERADOR ---
   socket.on("operator:release", () => {
     const room = getRoomOfPlayer(socket.id);
     if (room && room.mission && room.mission.operador === socket.id) {
       room.mission.operador = null;
       room.mission.swapRequest = null;
+      registrarFinOperador(room);
       io.to(room.id).emit("server:shipState", buildShipStatePayload(room));
     }
   });
@@ -125,6 +145,7 @@ export function registerRoomHandlers(io, socket) {
 
       if (payload.accept) {
         room.mission.operador = requesterId; // Cede el puesto
+        registrarCambioOperador(room, requesterId);
         io.to(requesterId).emit('server:manualUpdate', room.mission.manualLog);
         io.to(requesterId).emit('client:forceOpenManual');
       }

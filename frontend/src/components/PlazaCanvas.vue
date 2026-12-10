@@ -21,6 +21,24 @@ const contenedor = ref(null)
 let game = null
 let observer = null
 
+// #106: salas con avería en el último estado, y si Phaser ya está listo para escuchar
+let salasConAveria = new Set()
+let escenaLista = false
+
+function alCambiarEstadoNave(datos) {
+  if (!escenaLista) return // aún no hay escena: llegará otro estado en 1 s
+  const ahora = new Set((datos?.averias ?? []).map((a) => a.zoneId))
+
+  for (const sala of ahora) {
+    if (!salasConAveria.has(sala)) bus.emit('failure:alarm', { roomZone: sala })
+  }
+
+  for (const sala of salasConAveria) {
+    if (!ahora.has(sala)) bus.emit('failure:cleared', { roomZone: sala })
+  }
+  salasConAveria = ahora
+}
+
 function alRecibirElementos(elementos) {
   emit('mapaCargado', elementos)
 }
@@ -42,6 +60,10 @@ function alEscenaLista(posicion) {
     callStore.setConfig({ iceServers: res.data.iceServers })
     // Los que ya estaban en la nave: Phaser crea sus astronautas
     bus.emit('game:init', { myId: user.id, users: res.data.players })
+
+    // #106: ya estamos dentro y Phaser escucha: pintamos las averías que ya había
+    escenaLista = true
+    alCambiarEstadoNave(res.data.shipState)
     enviarMedia(user.media.audio, user.media.video)
   })
 }
@@ -99,6 +121,7 @@ onMounted(() => {
   socket.on('player:correct', alCorregirPosicion)
   socket.on('media:state-changed', alCambiarMedia)
   socket.on('intercom:state', alCambiarIntercom)
+  socket.on('server:shipState', alCambiarEstadoNave)
 
 
   game = new Phaser.Game({
@@ -141,6 +164,10 @@ onUnmounted(() => {
   socket.off('player:correct', alCorregirPosicion)
   socket.off('media:state-changed', alCambiarMedia)
   socket.off('intercom:state', alCambiarIntercom)
+  socket.off('server:shipState', alCambiarEstadoNave)
+  
+  salasConAveria = new Set()
+  escenaLista = false
   players.reset()
 })
 </script>

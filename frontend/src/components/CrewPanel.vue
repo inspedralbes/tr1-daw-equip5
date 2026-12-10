@@ -21,8 +21,6 @@ const NOMBRES_ZONA = {
   motores: 'Motores',
   comunicaciones: 'Comunicaciones',
   enfermeria: 'Enfermería',
-  'intercom-puente': 'Intercom · Puente',
-  'intercom-comunicaciones': 'Intercom · Comunicaciones',
 }
 
 function etiquetaZona(zoneId) {
@@ -31,113 +29,57 @@ function etiquetaZona(zoneId) {
 }
 
 function resolverEstado(p) {
-  const enLlamada =
-    callStore.activePeers?.includes?.(p.id) ||
-    Boolean(callStore.remoteStreams?.[p.id]) ||
-    Boolean(p.enLlamada) ||
-    Boolean(p.inCall)
-
-  if (enLlamada) {
-    return { clave: 'llamada', texto: 'En llamada', clase: 'estado-ocupado' }
-  }
-  if (p.estado === 'ocupado' || p.status === 'busy' || p.reparando) {
-    return { clave: 'ocupado', texto: 'Reparando', clase: 'estado-ocupado' }
-  }
-  if (p.estado === 'ausente' || p.status === 'away') {
-    return { clave: 'ausente', texto: 'Ausente', clase: 'estado-ausente' }
-  }
+  const enLlamada = callStore.activePeers?.includes?.(p.id) || Boolean(callStore.remoteStreams?.[p.id]) || Boolean(p.enLlamada) || Boolean(p.inCall)
+  if (enLlamada) return { clave: 'llamada', texto: 'En llamada', clase: 'estado-ocupado' }
+  if (p.estado === 'ocupado' || p.status === 'busy' || p.reparando) return { clave: 'ocupado', texto: 'Reparando', clase: 'estado-ocupado' }
+  if (p.estado === 'ausente' || p.status === 'away') return { clave: 'ausente', texto: 'Ausente', clase: 'estado-ausente' }
   return { clave: 'disponible', texto: 'Disponible', clase: 'estado-disponible' }
 }
 
 const tripulacion = computed(() => {
   const selfId = user.id || socket.id
-  const propios = selfId
-    ? [
-        {
-          id: selfId,
-          nombre: user.nombre || user.name || user.username || 'Tú',
-          zoneId: user.zoneId ?? null,
-          color: user.color || '#34d399',
-          esPropio: true,
-          estado: { clave: 'disponible', texto: 'Tú', clase: 'estado-propio' },
-        },
-      ]
-    : []
+  const propios = selfId ? [{
+    id: selfId, nombre: user.nombre || user.name || user.username || 'Tú', zoneId: user.zoneId ?? null,
+    color: user.color || '#34d399', esPropio: true, estado: { clave: 'disponible', texto: 'Tú', clase: 'estado-propio' },
+  }] : []
 
-  const companeros = players.list
-    .filter((p) => p.id !== selfId)
-    .map((p) => ({
-      id: p.id,
-      nombre: p.nombre || p.name || p.username || `Tripulante ${String(p.id).slice(0, 4)}`,
-      zoneId: p.zoneId ?? null,
-      color: p.color || '#94a3b8',
-      esPropio: false,
-      estado: resolverEstado(p),
-    }))
+  // Asegura la compatibilidad tanto si players.list es un Array como un Set/Map
+  const listaJugadores = Array.isArray(players.list) ? players.list : Array.from(players.list?.values() || [])
+  const companeros = listaJugadores.filter((p) => p.id !== selfId).map((p) => ({
+    id: p.id, nombre: p.nombre || p.name || p.username || `Tripulante ${String(p.id).slice(0, 4)}`,
+    zoneId: p.zoneId ?? null, color: p.color || '#94a3b8', esPropio: false, estado: resolverEstado(p),
+  }))
 
   return [...propios, ...companeros]
 })
 
 const tripulacionFiltrada = computed(() => {
   const q = filtro.value.trim().toLowerCase()
-
   return tripulacion.value.filter((m) => {
-    if (soloDisponibles.value && !m.esPropio && m.estado.clave !== 'disponible') {
-      return false
-    }
+    if (soloDisponibles.value && !m.esPropio && m.estado.clave !== 'disponible') return false
     if (!q) return true
-    const sala = etiquetaZona(m.zoneId).toLowerCase()
-    return m.nombre.toLowerCase().includes(q) || sala.includes(q)
+    return m.nombre.toLowerCase().includes(q) || etiquetaZona(m.zoneId).toLowerCase().includes(q)
   })
 })
 
-const totalDisponibles = computed(() => {
-  const selfId = user.id || socket.id
-  return players.list.filter(
-    (p) => p.id !== selfId && resolverEstado(p).clave === 'disponible'
-  ).length
-})
+const totalDisponibles = computed(() => tripulacion.value.filter(p => !p.esPropio && p.estado.clave === 'disponible').length)
 
-function alUnirseJugador(payload) {
-  const jugador = payload?.player
-  const selfId = user.id || socket.id
-  if (jugador?.id && jugador.id !== selfId) {
-    players.add(jugador)
-  }
-}
-
-function alSalirJugador(payload) {
-  if (payload?.id) {
-    players.remove(payload.id)
-  }
-}
-
-function alCambiarZonaOtro({ id, zoneId }) {
-  const selfId = user.id || socket.id
-  if (id && id !== selfId) {
-    players.setZone(id, zoneId)
-  }
-}
-
-function pedirAyuda(miembro) {
-  socket.emit('crew:help-request', {
-    to: miembro.id,
-    zoneId: user.zoneId ?? null,
-  })
-
-  avisoEnviadoA.value = miembro.id
+function pedirAyuda(miembroId) {
+  socket.emit('crew:help-request', { to: miembroId, zoneId: user.zoneId ?? null })
+  avisoEnviadoA.value = miembroId
   clearTimeout(timerAviso)
-  timerAviso = setTimeout(() => {
-    avisoEnviadoA.value = null
-  }, 2500)
+  timerAviso = setTimeout(() => { avisoEnviadoA.value = null }, 2000)
 }
+
+function alUnirseJugador(payload) { if (payload?.player?.id && payload.player.id !== (user.id || socket.id)) players.add(payload.player) }
+function alSalirJugador(payload) { if (payload?.id) players.remove(payload.id) }
+function alCambiarZonaOtro({ id, zoneId }) { if (id && id !== (user.id || socket.id)) players.setZone(id, zoneId) }
 
 onMounted(() => {
   socket.on('room:player-joined', alUnirseJugador)
   socket.on('room:player-left', alSalirJugador)
   socket.on('room:player-zone', alCambiarZonaOtro)
 })
-
 onUnmounted(() => {
   clearTimeout(timerAviso)
   socket.off('room:player-joined', alUnirseJugador)
@@ -205,6 +147,7 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <!-- Botón de ayuda funcional fusionado con el estilo del dev -->
         <button
           v-if="!m.esPropio"
           type="button"
@@ -213,19 +156,17 @@ onUnmounted(() => {
           :disabled="m.estado.clave === 'ausente'"
           :aria-label="avisoEnviadoA === m.id ? `Aviso enviado a ${m.nombre}` : `Pedir ayuda a ${m.nombre}`"
           :title="avisoEnviadoA === m.id ? 'Aviso enviado' : 'Pedir ayuda'"
-          @click="pedirAyuda(m)"
+          @click="pedirAyuda(m.id)"
         >
+          <span v-if="avisoEnviadoA === m.id" class="txt-btn-ayuda">Enviado</span>
           <svg
-            v-if="avisoEnviadoA === m.id"
+            v-else
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="2.2"
+            stroke-width="2"
             aria-hidden="true"
           >
-            <path d="M20 6 9 17l-5-5" />
-          </svg>
-          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
             <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
             <circle cx="12" cy="12" r="2" />
@@ -305,6 +246,9 @@ onUnmounted(() => {
   gap: var(--sp-2);
   max-height: 240px;
   overflow-y: auto;
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
 .tripulante {
@@ -321,7 +265,6 @@ onUnmounted(() => {
   border-color: var(--c-cian);
 }
 
-/* El color del jugador se usa solo en su avatar, nunca como color de estado */
 .avatar {
   position: relative;
   display: grid;
@@ -403,16 +346,60 @@ onUnmounted(() => {
   color: var(--c-texto-2);
 }
 
+/* Estilos de botón base fusionados */
+.btn-ayuda {
+  background: var(--c-fondo-hundido);
+  border: 1px solid var(--c-borde);
+  color: var(--c-texto-2);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.btn-ayuda:hover:not(:disabled) {
+  border-color: var(--c-cian);
+  color: var(--c-cian);
+}
+
+.btn-ayuda:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .btn-ayuda.enviado {
   border-color: var(--c-cian);
-  background: var(--c-cian-suave);
+  background: var(--c-cian-suave, rgba(16, 185, 129, 0.16));
   color: var(--c-cian);
+}
+
+.txt-btn-ayuda {
+  font-size: 0.7rem;
+  font-weight: bold;
+}
+
+.btn-ayuda svg {
+  width: 14px;
+  height: 14px;
 }
 
 .vacio {
   font-size: var(--texto-sm);
   color: var(--c-texto-3);
   text-align: center;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
 }
 
 .icono-sm {

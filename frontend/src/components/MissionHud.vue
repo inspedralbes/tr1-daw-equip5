@@ -67,13 +67,13 @@ function alTerminarPartida(datos) {
 onMounted(() => {
   socket.on('server:shipState', alRecibirShipState)
   socket.on('game:started', alIniciarPartida)
-  socket.on('game:ended', alTerminarPartida)
+  socket.on('server:gameOver', alTerminarPartida)
 })
 
 onUnmounted(() => {
   socket.off('server:shipState', alRecibirShipState)
   socket.off('game:started', alIniciarPartida)
-  socket.off('game:ended', alTerminarPartida)
+  socket.off('server:gameOver', alTerminarPartida)
 })
 </script>
 
@@ -127,9 +127,11 @@ onUnmounted(() => {
   gap: var(--sp-4);
   flex-shrink: 0;
   padding: var(--sp-3) var(--sp-4);
-  background: var(--c-superficie);
+  background: rgba(30, 41, 59, 0.9); /* Transparencia para el blur */
   border: var(--borde);
   border-radius: var(--radio-2);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.5), inset 0 0 15px rgba(51, 65, 85, 0.5);
+  backdrop-filter: blur(10px);
 }
 
 .metrica {
@@ -164,6 +166,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
+  color: var(--c-texto-3);
 }
 
 .icono {
@@ -231,8 +234,27 @@ onUnmounted(() => {
   letter-spacing: 0.04em;
 }
 
-.metrica-etiqueta {
-  color: var(--c-texto-3);
+/* --- ANIMACIONES DE ESTADO CRÍTICO (FUSIONADAS) --- */
+@keyframes pulse-critical {
+  0% { opacity: 1; text-shadow: 0 0 5px var(--c-rojo); }
+  50% { opacity: 0.5; text-shadow: 0 0 20px var(--c-rojo); }
+  100% { opacity: 1; text-shadow: 0 0 5px var(--c-rojo); }
+}
+
+@keyframes bg-pulse-critical {
+  0% { background-color: var(--c-rojo); box-shadow: 0 0 5px var(--c-rojo); }
+  50% { background-color: #b91c1c; box-shadow: 0 0 15px var(--c-rojo); }
+  100% { background-color: var(--c-rojo); box-shadow: 0 0 5px var(--c-rojo); }
+}
+
+.critico .metrica-numero, 
+.critico .reloj, 
+.critico .icono {
+  animation: pulse-critical 1s infinite ease-in-out;
+}
+
+.critico .barra-relleno {
+  animation: bg-pulse-critical 1s infinite ease-in-out;
 }
 
 @media (max-width: 480px) {

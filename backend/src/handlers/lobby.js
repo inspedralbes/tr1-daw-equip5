@@ -14,6 +14,8 @@ import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
+import { registrarSalidaJugador } from "../state/stats.js";
+import { guardarPartida } from "../db/statsRepository.js";
 
 export const LOBBY = "lobby";
 
@@ -116,6 +118,7 @@ export function registerLobbyHandlers(io, socket) {
   socket.on("lobby:leave-room", (_payload, cb) => {
     const room = getRoomOfPlayer(socket.id);
     salirDeZona(socket, room, room?.players.get(socket.id));
+    if (room?.enMision) registrarSalidaJugador(room, socket.id);
     const roomId = leaveRoom(socket.id);
     if (!room || room.players.size === 0) {
       stopRoomLoop(roomId);
@@ -141,7 +144,12 @@ export function registerLobbyHandlers(io, socket) {
     cb({ ok: true });
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
     io.to(result.room.id).emit("intro:skip-progress", { count: 0, total: result.room.players.size });
-    startRoomLoop(io, result.room, () => {
+    startRoomLoop(io, result.room, (room, payload, stats) => {
+      if (stats) {
+        guardarPartida(stats).catch((err) =>
+          console.error("No se ha podido guardar la partida en BD:", err.message)
+        );
+      }
       broadcastRooms(io);
     });
     broadcastRooms(io);

@@ -4,7 +4,8 @@ import { bus } from '@/game/bus'
 
 const props = defineProps({ 
   panel: { type: Object, required: true }, 
-  errorMsg: { type: String, default: '' } 
+  errorMsg: { type: String, default: '' },
+  fallos: { type: Number, default: 0 }, // #153: sube en cada intento fallido
 })
 const emit = defineEmits(['close', 'attempt'])
 
@@ -21,11 +22,21 @@ const dialesValores = ref([])
 const patronValores = ref([])
 const simbolosSeleccionados = ref([])
 
-watch(() => props.errorMsg, (nuevo) => { 
-  feedbackLocal.value = nuevo || '' 
+watch(() => props.errorMsg, (nuevo) => {
+  feedbackLocal.value = nuevo || ''
 })
 
-// CRITICAL FIX: Ensure all reactive state is completely reset and correctly initialized when the panel opens.
+// #153: en cada intento fallido el panel se sacude una vez. Se mira el contador
+// y no el texto, porque el error puede repetir el mismo mensaje.
+const sacudir = ref(false)
+watch(
+  () => props.fallos,
+  () => {
+    sacudir.value = false
+    requestAnimationFrame(() => (sacudir.value = true)) // reinicia la animación
+  },
+)
+
 watch(() => props.panel, (p) => {
   if (!p) return
   feedbackLocal.value = ''
@@ -89,7 +100,10 @@ onBeforeUnmount(() => {
   if (focoAnterior instanceof HTMLElement && document.contains(focoAnterior)) focoAnterior.focus()
 })
 
-function seleccionarIzquierda(c) { cableSeleccionado.value = cableSeleccionado.value === c ? null : c }
+// MÉTODOS DE REPARACIÓN
+function seleccionarIzquierda(c) { 
+  cableSeleccionado.value = cableSeleccionado.value === c ? null : c 
+}
 function conectarDerecha(d) { 
   if (!cableSeleccionado.value) return
   conexionesCables.value = { ...conexionesCables.value, [cableSeleccionado.value]: d }
@@ -107,7 +121,6 @@ function enviarPin() { emit('attempt', codigoPin.value) }
 
 function alternarInterruptor(n) { interruptoresEstado.value[n] = !interruptoresEstado.value[n] }
 function enviarInterruptores() { emit('attempt', { ...interruptoresEstado.value }) }
-
 function enviarSliders() { emit('attempt', { ...slidersValores.value }) }
 
 function rotarDial(idx) { dialesValores.value[idx] = (dialesValores.value[idx] + 90) % 360 }
@@ -130,11 +143,13 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
     <section
       ref="dialogo"
       class="terminal"
+      :class="{ sacudir }"
       role="dialog"
       aria-modal="true"
       aria-labelledby="reparacion-titulo"
       aria-describedby="reparacion-descripcion"
       tabindex="-1"
+      @animationend="sacudir = false"
     >
       <header class="terminal-cabecera">
         <div class="titulo-grupo">
@@ -157,39 +172,38 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
       <div class="cuerpo">
         <p id="reparacion-descripcion" class="descripcion">{{ panel.descripcion }}</p>
 
-        <!-- Cables: primero un borne de la izquierda, después su pareja de la derecha -->
         <div v-if="panel.mecanica === 'cables'" class="mecanica">
-          <div class="grid-cables">
-            <div class="columna" role="group" aria-label="Origen del cable">
-              <span class="etiqueta-consola">Origen</span>
-              <button
-                v-for="c in panel.config?.colores"
-                :key="'izq-' + c"
-                type="button"
-                class="borne"
-                :class="{ activo: cableSeleccionado === c, conectado: conexionesCables[c] }"
-                :aria-pressed="cableSeleccionado === c"
+          <div class="cables-tablero">
+            <!-- Columna Izquierda -->
+            <div class="col-izq">
+              <button 
+                v-for="(c, idx) in panel.config?.colores" :key="'izq-'+c" 
+                class="cable-punto izq" 
+                :class="{ 'activo': cableSeleccionado === c, 'conectado': conexionesCables[c] }" 
                 @click="seleccionarIzquierda(c)"
+                :aria-label="`Cable ${c}`"
               >
-                <span class="m-color" :style="{ background: COLOR_HEX[c] }"></span>{{ c }}
-                <span v-if="conexionesCables[c]" class="destino">→ {{ conexionesCables[c] }}</span>
+                <div class="cable-strip" :style="{ backgroundColor: COLOR_HEX[c] }"></div>
+                <div class="cable-conector"></div>
               </button>
             </div>
-            <div class="columna" role="group" aria-label="Destino del cable">
-              <span class="etiqueta-consola">Destino</span>
-              <button
-                v-for="c in panel.config?.colores"
-                :key="'der-' + c"
-                type="button"
-                class="borne"
-                :disabled="!cableSeleccionado"
+            
+            <!-- Columna Derecha -->
+            <div class="col-der">
+              <button 
+                v-for="(c, idx) in panel.config?.colores" :key="'der-'+c" 
+                class="cable-punto der" 
+                :class="{ 'target-activo': cableSeleccionado }"
+                :disabled="!cableSeleccionado" 
                 @click="conectarDerecha(c)"
+                :aria-label="`Conectar al puerto ${c}`"
               >
-                <span class="m-color" :style="{ background: COLOR_HEX[c] }"></span>{{ c }}
+                <div class="cable-conector"></div>
+                <div class="cable-strip" :style="{ backgroundColor: COLOR_HEX[c] }"></div>
               </button>
             </div>
           </div>
-          <button type="button" class="btn btn-primario confirmar" @click="enviarCables">Aplicar puentes</button>
+          <button type="button" class="btn btn-primario confirmar mt-cables" @click="enviarCables">Conectar</button>
         </div>
 
         <div v-else-if="panel.mecanica === 'secuencia-botones'" class="mecanica">
@@ -327,6 +341,23 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
 </template>
 
 <style scoped>
+/* #153: sacudida corta al fallar (base.css la anula con «reducir movimiento») */
+.terminal.sacudir {
+  animation: sacudida 0.35s ease-in-out 1;
+  border-color: var(--c-rojo);
+}
+
+@keyframes sacudida {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
 .terminal {
   display: flex;
   flex-direction: column;
@@ -424,56 +455,77 @@ function enviarSimbolos() { emit('attempt', [...simbolosSeleccionados.value]) }
   gap: var(--sp-2);
 }
 
-/* Cables */
-.grid-cables {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-3);
-}
-
-.columna {
+/* CABLES (AMONG US FUSIONADO CON DEV) */
+.cables-tablero {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.borne {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-height: 40px;
-  padding: var(--sp-2) var(--sp-3);
+  justify-content: space-between;
   background: var(--c-fondo-hundido);
   border: 1px solid var(--c-borde-control);
   border-radius: var(--radio-1);
-  text-transform: capitalize;
+  padding: var(--sp-4);
 }
 
-.borne:hover:not(:disabled),
-.borne.activo {
-  border-color: var(--c-cian);
+.col-izq, .col-der {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
 }
 
-.borne.activo {
-  background: var(--c-cian-suave);
+.cable-punto {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  height: 30px;
+  position: relative;
 }
 
-.borne:disabled {
+.cable-strip {
+  width: 40px;
+  height: 16px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--c-fondo-hundido);
+}
+
+.cable-conector {
+  width: 14px;
+  height: 24px;
+  background: var(--c-texto-3);
+  border: 2px solid var(--c-borde);
+  box-shadow: inset -2px 0 0 rgba(255, 255, 255, 0.4);
+  border-radius: 2px;
+}
+
+.cable-punto.izq.activo .cable-conector {
+  background: var(--c-ambar);
+  box-shadow: 0 0 10px var(--c-ambar);
+  border-color: #ca8a04;
+}
+
+.cable-punto.izq.conectado .cable-strip {
   opacity: 0.5;
 }
 
-.destino {
-  margin-left: auto;
-  font-size: var(--texto-xs);
-  color: var(--c-cian);
+.cable-punto.der {
+  opacity: 0.5;
 }
 
-.m-color {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  border: 1px solid rgb(0 0 0 / 40%);
-  border-radius: 50%;
+.cable-punto.der.target-activo {
+  opacity: 1;
+  animation: pulse-target 1s infinite;
+  cursor: crosshair;
+}
+
+.mt-cables {
+  margin-top: var(--sp-2);
+}
+
+@keyframes pulse-target {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 /* Teclado numérico */
