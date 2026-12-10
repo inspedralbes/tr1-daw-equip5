@@ -1,6 +1,6 @@
-# Alerta Roja · Protocol de comunicació (v4)
+# Alerta Roja · Protocol de comunicació (v5)
 
-> Estat: **v4 – verificat contra el codi** (`backend/src/**` i `frontend/src/**`, 09/12/2026). Tot el que surt a les seccions 3 i 4 **està implementat**. Els esdeveniments que van ser a versions anteriors i **no s'han implementat** són a la §7, perquè ningú els busqui pensant que existeixen.
+> Estat: **v5 – verificat contra el codi** (`backend/src/**` i `frontend/src/**`, 10/12/2026, inclou `feature/124-gameover-estadisticas`). Tot el que surt a les seccions 3 i 4 **està implementat**. Els esdeveniments que van ser a versions anteriors i **no s'han implementat** són a la §7, perquè ningú els busqui pensant que existeixen.
 > Abast: esdeveniments de Socket.IO (registre → lobby → intro → sala → moviment → zones → partida → reparació) i senyalització WebRTC.
 > Els noms d'esdeveniments i els *payloads* són el contracte entre client (Vue/Phaser) i servidor (Node). **Qualsevol canvi s'ha d'acordar i reflectir en aquest fitxer abans d'implementar-lo.**
 > Els missatges del bus intern Vue ↔ Phaser (`failure:alarm`, `player:freeze`…) **no** són d'aquest protocol: estan a [`arquitectura/bus-vue-phaser.md`](arquitectura/bus-vue-phaser.md).
@@ -117,6 +117,24 @@ interface ShipState {
   ts: number;
 }
 
+// Estadístiques de la partida (backend/src/state/stats.js), dins de server:gameOver
+interface GameStats {
+  roomId: string; mapId: string;
+  iniciadaAt: number; finalizadaAt: number; duracionSeg: number;
+  resultado: "won" | "lost"; motivo: "survived" | "ship_destroyed";
+  integridadFinal: number;
+  jugadores: {
+    playerId: string; playerName: string;
+    tiempoConectadoSeg: number; tiempoOperadorSeg: number; lecturasManual: number;
+  }[];
+  averias: {
+    averiaId: string; templateId: string; zoneId: string; mecanica: string;
+    creadaAt: number; resueltaAt: number | null;
+    tiempoResolucionSeg: number | null; resueltaPorId: string | null; // playerId
+  }[];
+  intentos: { averiaId: string; playerId: string; exito: boolean; ts: number }[];
+}
+
 interface IceServer { urls: string | string[]; username?: string; credential?: string }
 ```
 
@@ -227,6 +245,7 @@ El servidor calcula la zona de cada jugador a cada `player:move` vàlid i en fer
 - El bucle fa un *tick* cada **1 s** i difon `server:shipState`.
 - **Victòria:** aguantar `SURVIVAL_TIME_SEC` = **300 s** (5 min). **Derrota:** la **integritat** de la nau (100 → 0) arriba a 0.
 - La primera avaria salta als 10 s; després, una cada 15–25 s. Mai hi ha més de **jugadors − 1** avaries alhora (mínim 1) ni dues a la mateixa sala.
+- Durant la partida el servidor recull **estadístiques en memòria** (`room.stats`): temps connectat i temps d'operador de cada jugador, lectures del manual, cada avaria (creació, resolució i qui la resol) i cada intent de reparació.
 - La integritat només baixa si hi ha avaries actives; el drenatge creix amb el nombre d'avaries i amb el temps que porten sense reparar.
 - Cada avaria té una mecànica (`mecanica`) amb una solució **aleatòria** generada pel servidor. La solució només la coneix el servidor i el **manual** (veure sota); el panell de la sala mai la porta.
 
@@ -235,7 +254,8 @@ El servidor calcula la zona de cada jugador a cada `player:move` vàlid i en fer
 | `server:shipState` | S→C | `ShipState` | Estat de la nau per al HUD. Cada segon, i immediatament quan canvia alguna cosa (avaria nova o reparada, operador, intercanvi). També dins l'*ack* de `room:enter` |
 | `server:breakdown` | S→C | `{ averia: { id, zoneId, nombre, tipo, createdAt } }` | Salta una avaria: sona l'alarma i el HUD l'afegeix. La sala es posa vermella (bus `failure:alarm`) |
 | `server:breakdownResolved` | S→C | `{ zoneId, nombre }` | Avaria reparada: la sala torna a la normalitat (bus `failure:cleared`) |
-| `game:ended` | S→C | `{ status: "won" \| "lost", reason: "survived" \| "ship_destroyed", timeRemaining, integrity }` | Fi de partida, a tota la nau (després d'un últim `server:shipState`). El bucle s'atura |
+| `server:gameOver` | S→C | `{ status: "won" \| "lost", reason: "survived" \| "ship_destroyed", timeRemaining, integrity, stats: GameStats }` | **Fi de partida**, a tota la nau (després d'un últim `server:shipState`). El bucle s'atura. És l'esdeveniment que escolta el client (`NaveView`, `MissionHud`, `sonido`). Després el servidor desa `stats` a PostgreSQL (§3.8) |
+| `game:ended` | S→C | el mateix payload que `server:gameOver` | **Àlies antic**: s'emet igualment «per compatibilitat», però el client ja no l'escolta. A esborrar |
 
 #### Reparació (panell de la sala)
 
@@ -288,6 +308,17 @@ El **manual** és el registre de totes les avaries amb la seva solució (`manual
 | Mètode | Ruta | Resposta |
 |---|---|---|
 | `GET` | `/api/estado` | `{ "ok": true }`. Comprovació de salut |
+| `GET` | `/api/stats/resumen` | `{ total_partidas, porcentaje_victorias, duracion_media_seg }` |
+| `GET` | `/api/stats/averias-frecuentes` | `[{ template_id, mecanica, veces, tiempo_medio_resolucion_seg }]` (màx. 10; només avaries resoltes) |
+| `GET` | `/api/stats/ranking-jugadores` | `[{ player_name, partidas_jugadas, lecturas_manual_totales, tiempo_operador_total_seg }]` (màx. 10, ordenat per partides jugades) |
+
+Les tres rutes `/api/stats/*` responen `500 { "error": "DB_ERROR" }` si la base de dades no és disponible.
+
+### 3.8 Persistència (PostgreSQL)
+
+Quan acaba una partida, `startRoomLoop` crida `guardarPartida(stats)` (`backend/src/db/statsRepository.js`), que insereix en **una transacció** a les taules `partidas`, `jugadores_partida`, `averias` i `intentos_reparacion` (esquema a `backend/src/db/schema.sql`, diagrama a [`arquitectura/estadisticas-er.png`](arquitectura/estadisticas-er.png)). Al arrencar, `initDb()` crea les taules si no existeixen i reintenta fins a 10 vegades (cada 2 s) mentre la base de dades no respon. **Si la BD falla, la partida no es veu afectada**: només es registra l'error per consola i les estadístiques d'aquella partida es perden.
+
+Només es desa el resum final. Les naus, els jugadors i la partida en curs continuen vivint **només en memòria**.
 
 ---
 
@@ -384,7 +415,7 @@ Si el client **local** surt de la zona, envia `rtc:hangup` a cadascun dels peers
 4. `lobby:start-game` (el capità) → `game:started` → tothom navega a `/nave/:roomId` i veu el vídeo d'introducció (`intro:*`).
 5. `room:enter` → ack amb l'estat; la resta rep `room:player-joined`.
 6. Joc: `player:move` / `players:positions`, `zone:*`, `rtc:*`, `media:*`, `server:*`, `client:*`, `operator:*`.
-7. `game:ended` → el bucle s'atura; el HUD mostra el resultat.
+7. `server:gameOver` → el bucle s'atura, es desen les estadístiques i el client mostra el modal de fi de partida (`GameOverModal`). «Sortir» porta a `/summary`.
 8. `disconnect` (o `lobby:leave-room`) → el servidor treu el jugador de la zona i de la trucada, el treu de la nau i emet `room:player-left`, `zone:member-left` / `intercom:state` i les actualitzacions de lobby.
 
 **No hi ha reconnexió** a una partida en curs: un socket nou és un jugador nou.
@@ -413,24 +444,32 @@ Van sortir a versions anteriors (v1–v3) com a proposta i **no existeixen** al 
 | `proximity:update` | Llista de jugadors a prop | No fet; la proximitat es resol al servidor (§4.1) |
 | `call:started` / `call:ended` | Avisar els clients d'una trucada (sala, intercom o proximitat) | **No s'emeten.** El client ja els escolta (`services/webrtc.js`), de manera que és el que falta per tenir vídeo als passadissos |
 | `session:resume` | Reconnexió en 30 s | No fet |
-| `game:over`, `manual:open/data`, `repair:attempt/result`, `panel:data`, `console:open` | Noms provisionals de la §3.7 de v3 | Els noms reals són `game:ended`, `client:readManual`, `server:manualUpdate`, `client:repairAttempt` (amb ack), `server:panelData`, `client:consoleOpen` |
-| `GET /api/leaderboard`, base de dades SQLite, informe de misió | Rànquing i estadístiques per tripulant | **No fets.** Cap dependència de BD al backend; `InformeView.vue` és ara mateix una còpia de la vista d'entrada |
+| `game:over`, `manual:open/data`, `repair:attempt/result`, `panel:data`, `console:open` | Noms provisionals de la §3.7 de v3 | Els noms reals són `server:gameOver`, `client:readManual`, `server:manualUpdate`, `client:repairAttempt` (amb ack), `server:panelData`, `client:consoleOpen` |
+| `GET /api/leaderboard` i SQLite | Rànquing i estadístiques | **Substituïts** per PostgreSQL i `GET /api/stats/*` (§3.7 i §3.8) |
+| Pantalla `/informe` (`InformeView.vue`) | Informe de misió | **No feta**: és una còpia de la vista d'entrada i el router encara la té registrada. L'informe real és `/summary` (`SummaryView.vue`, veure §8) |
+| `server:zoneEnter`, `server:zoneLeave`, `server:callStart`, `server:callEnd` | Noms antics de zona i trucada | **El servidor no els emet mai.** El client encara els escolta (`ZonaFeedback.vue`, `services/webrtc.js`) en paral·lel als nous `zone:*`: codi mort a esborrar |
+| `game:restart-request` (C→S) | El botó «Repetir» del modal de fi de partida el desa | **El servidor no l'escolta** |
+| `game:reset-to-lobby` (S→C) | `NaveView` l'escolta per tornar al hangar | **El servidor no l'emet mai** |
 | `rtc:leave` | El client l'emet a `VideoPanel.vue` | El servidor no l'escolta; no fa res |
 
 ---
 
 ## 8. Deute tècnic i incoherències conegudes
 
-1. **Durada de la partida:** el bucle del servidor usa **300 s** (`SURVIVAL_TIME_SEC`), però `game:started` envia `endsAt` amb **10 min** (`MISSION_DURATION_MS` a `state/rooms.js`) i `ship.oxygen: 100`. El HUD s'ha de guiar per `server:shipState.timeRemaining` i `integrity`.
-2. **Dos formats d'*ack*** (§1.1). Unificar quan hi hagi temps.
-3. **Doble petició de panell en prémer E** (§3.6): `client:requestPanel` (real) i `client:consoleOpen` (cables de prova fixos) s'envien alhora i el client es queda amb l'últim `server:panelData`. Solució: que `client:consoleOpen` respongui amb el payload de `buildPanelPayload`, o treure'l i deixar només `client:requestPanel`. A més, `NaveView.vue` escolta el missatge del bus `interact:console`, que ningú emet (Phaser emet `console:interact`).
-4. **`crew:help-request` sense validar** que el destinatari sigui de la mateixa nau.
-5. **Proximitat sense avís al client** (§4.1 i §7).
-6. **Dues còpies del mapa**: Tiled al frontend (`frontend/public/assets/maps/nave.json`) i versió reduïda al servidor (`backend/src/maps/nave.json`). Després de canviar zones a Tiled cal executar `node backend/scripts/exportar-zonas.mjs`. Un mapa únic (`shared/`) seria millor.
-7. **`lobby:users-updated` va a tots els sockets**, no només al canal `lobby`.
-8. **`CORS_ORIGIN`** el defineix el `docker-compose` però el servidor Socket.IO no l'aplica (no es configura `cors`). Funciona perquè client i servidor comparteixen origen via nginx / proxy de Vite.
-9. **Àlies `webrtc:*`** i duplicació de missatges RTC (§4.2).
-10. **Sense límit de mida de grup** (`CALL_FULL` mai no s'emet).
+1. **«Repetir» i `game:reset-to-lobby` no funcionen:** el botó emet `game:restart-request`, que el servidor ignora, i no es torna al hangar (§7). Per ara només va el botó «Sortir».
+2. **`/summary` és mig fet:** les estadístiques globals sí vénen de la BD (`/api/stats/*`), però l'**MVP és inventat** (`SummaryView.vue` tria un tripulant a l'atzar amb un nombre aleatori d'avaries). No usa les `stats` del `server:gameOver`. A més, la ruta no té *guard* (es pot obrir sense nom) i `NaveView` hi navega amb `router.push('/summary')`.
+3. **Dades fixes al client:** `GameOverModal.vue` suposa 300 s de partida (`'05:00'`), no llegeix la durada real de `stats.duracionSeg`.
+4. **Durada de la partida:** el bucle del servidor usa **300 s** (`SURVIVAL_TIME_SEC`), però `game:started` envia `endsAt` amb **10 min** (`MISSION_DURATION_MS` a `state/rooms.js`) i `ship.oxygen: 100`. El HUD s'ha de guiar per `server:shipState.timeRemaining` i `integrity`.
+5. **Dos formats d'*ack*** (§1.1). Unificar quan hi hagi temps.
+6. **Doble petició de panell en prémer E** (§3.6): `client:requestPanel` (real) i `client:consoleOpen` (cables de prova fixos) s'envien alhora i el client es queda amb l'últim `server:panelData`. Solució: que `client:consoleOpen` respongui amb el payload de `buildPanelPayload`, o treure'l i deixar només `client:requestPanel`. A més, `NaveView.vue` escolta el missatge del bus `interact:console`, que ningú emet (Phaser emet `console:interact`).
+7. **`crew:help-request` sense validar** que el destinatari sigui de la mateixa nau.
+8. **Proximitat sense avís al client** (§4.1 i §7).
+9. **Dues còpies del mapa**: Tiled al frontend (`frontend/public/assets/maps/nave.json`, que es **genera** amb els scripts de `frontend/scripts/mapa/`) i versió reduïda al servidor (`backend/src/maps/nave.json`). Després de regenerar el mapa cal executar `node backend/scripts/exportar-zonas.mjs`. Les **portes** (objectes `door` de Tiled, `game/Puertas.js`) només existeixen al client: s'obren per proximitat i el servidor no en sap res. Un mapa únic (`shared/`) seria millor.
+10. **`lobby:users-updated` va a tots els sockets**, no només al canal `lobby`.
+11. **`CORS_ORIGIN`** el defineix el `docker-compose` però el servidor Socket.IO no l'aplica (no es configura `cors`). Funciona perquè client i servidor comparteixen origen via nginx / proxy de Vite.
+12. **Àlies `webrtc:*`** i duplicació de missatges RTC (§4.2).
+13. **Sense límit de mida de grup** (`CALL_FULL` mai no s'emet).
+14. **Doble `server:gameOver` / `game:ended`** (§3.6) i el *fallback* que `handlers/room.js` fa a `client:requestPanel` quan l'avaria no té `mecanica`.
 
 ---
 
@@ -438,7 +477,8 @@ Van sortir a versions anteriors (v1–v3) com a proposta i **no existeixen** al 
 
 | Versió | Data | Canvis |
 |---|---|---|
-| **v4** | 2026-12-09 | Revisió completa contra el codi. Afegits `intro:*`, `room:player-zone`, tota la partida (`server:*`, `client:*`, `operator:*`, `crew:*`, `game:ended`) amb les regles de joc, la forma de `respuesta` per mecànica i `GET /api/estado`. Corregit l'ack de `room:enter` (`shipState`, sense `limits`). Eliminats com a «no implementats» el xat, `object:*`, `player:update`, `proximity:update`, `call:*`, la BD i el rànquing (§7). Afegit deute tècnic (§8) |
+| **v5** | 2026-12-10 | Revisat després de `feature/124-gameover-estadisticas` i de les portes: `server:gameOver` amb `stats` (i `game:ended` com a àlies), estadístiques en memòria, persistència a PostgreSQL (§3.8), `GET /api/stats/*`, vista `/summary`. `game:restart-request` i `game:reset-to-lobby` anotats com a no implementats. Portes només al client |
+| v4 | 2026-12-09 | Revisió completa contra el codi. Afegits `intro:*`, `room:player-zone`, tota la partida (`server:*`, `client:*`, `operator:*`, `crew:*`, `game:ended`) amb les regles de joc, la forma de `respuesta` per mecànica i `GET /api/estado`. Corregit l'ack de `room:enter` (`shipState`, sense `limits`). Eliminats com a «no implementats» el xat, `object:*`, `player:update`, `proximity:update`, `call:*`, la BD i el rànquing (§7). Afegit deute tècnic (§8) |
 | v3.2 | 2026-12-01 | Nou `intercom:state` (§3.4) |
 | v3.1 | 2026-12-01 | Zona distribuïda dels intercoms amb `groupId`. Prioritat intercom > sala > proximitat i canvi net de trucada |
 | v3 | 2026-12-01 | `room:enter` amb *ack* i eliminat `room:state`. Sales i intercomunicadors del mapa |

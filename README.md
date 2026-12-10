@@ -31,6 +31,7 @@ Aplicación web multijugador en tiempo real. Sois la tripulación de una nave av
    - por **vídeo**, con quien está en tu misma sala;
    - por el **intercomunicador**, para hablar entre salas (los botones del puente y de comunicaciones comparten una sola llamada).
 6. **Ganáis** si aguantáis 5 minutos. **Perdéis** si la integridad llega a 0.
+7. Al terminar sale un modal con el resultado. Las estadísticas de la partida (tiempos, averías, intentos) se guardan en la base de datos, y la pantalla `/summary` muestra las estadísticas globales.
 
 ---
 
@@ -42,6 +43,7 @@ Aplicación web multijugador en tiempo real. Sois la tripulación de una nave av
 | Mapa 2D | Phaser 4 + Tiled |
 | Tiempo real | Node.js + Express + Socket.IO |
 | Vídeo y audio | WebRTC (simple-peer) |
+| Base de datos | PostgreSQL 16 (estadísticas de las partidas) |
 | Despliegue | Docker, Docker Compose, Nginx, coturn (TURN), GitHub Actions |
 
 ---
@@ -59,19 +61,22 @@ tr1-daw-equip5/
 │   │   ├── services/          # socket, webrtc, movimiento, media, sonido
 │   │   └── router/            # Vue Router y guards
 │   ├── public/assets/         # Sprites, sonidos, vídeo y mapa de Tiled
+│   ├── scripts/mapa/          # Scripts que generan el mapa y los sprites
 │   ├── nginx.conf             # Sirve la SPA y hace de proxy a /socket.io y /api
 │   └── Dockerfile
 ├── backend/                   # Servidor Node + Socket.IO
 │   ├── src/
 │   │   ├── handlers/          # Un fichero por área: lobby, room, movimiento, rtc, consolas…
-│   │   ├── state/             # Estado en memoria: naves, zonas, llamadas, bucle de partida
+│   │   ├── db/                # PostgreSQL: pool, schema.sql, initDb y statsRepository
+│   │   ├── routes/            # API REST: /api/stats/*
+│   │   ├── state/             # Estado en memoria: naves, zonas, llamadas, bucle de partida, stats
 │   │   ├── maps/              # nave.json (zonas) y averias-manuales.json (catálogo de averías)
 │   │   └── services/          # Credenciales temporales de TURN
 │   ├── scripts/               # exportar-zonas.mjs (Tiled → servidor)
 │   └── Dockerfile
 ├── doc/                       # Documentación (protocolo, arquitectura, UX, mapa)
 ├── .github/workflows/         # Despliegue automático a producción
-├── docker-compose.yml         # frontend + backend + coturn
+├── docker-compose.yml         # frontend + backend + db (PostgreSQL) + coturn
 └── .env.example
 ```
 
@@ -93,9 +98,9 @@ cp .env.example .env        # y ajusta los valores (ver tabla de abajo)
 docker compose up --build
 ```
 
-Abre **http://localhost:8080** (el puerto sale de `FRONTEND_PORT`). Se levantan tres servicios: `frontend` (nginx), `backend` (Node) y `coturn` (TURN).
+Abre **http://localhost:8080** (el puerto sale de `FRONTEND_PORT`). Se levantan cuatro servicios: `frontend` (nginx), `backend` (Node), `db` (PostgreSQL) y `coturn` (TURN). El backend espera a que la base de datos esté lista y crea las tablas él solo al arrancar.
 
-Para pararlo: `docker compose down`.
+Para pararlo: `docker compose down`. Los datos de la base de datos viven en el volumen `pgdata` y se conservan; para **borrarlos** usa `docker compose down -v`.
 
 ### Opción 2: en desarrollo, sin Docker
 
@@ -119,6 +124,14 @@ Abre la URL que indique Vite (normalmente **http://localhost:5173**). Vite redir
 
 Sin Docker no hay coturn: sin las variables `TURN_*` el servidor solo ofrece el STUN público de Google, suficiente para probar en el mismo ordenador o en la misma red.
 
+Tampoco hay base de datos. El juego funciona igual, pero el backend avisará por consola de que no puede conectar con PostgreSQL, **no se guardarán las estadísticas** y `/summary` mostrará un error. Si quieres tenerla, levanta solo la BD con Docker y arranca el backend con las mismas credenciales:
+
+```bash
+docker compose up -d db          # PostgreSQL (el servicio no publica el puerto: ver nota)
+```
+
+> El servicio `db` no publica el puerto 5432 al equipo, así que desde fuera de Docker no se puede conectar tal cual. Lo más sencillo es probar las estadísticas con la opción 1 (Docker completo).
+
 > ⚠️ El navegador solo deja usar cámara y micro en `localhost` o con **HTTPS**. Para probar desde otro ordenador hace falta HTTPS.
 
 ### Probar con varios jugadores
@@ -129,7 +142,7 @@ Hacen falta **2 jugadores como mínimo** para despegar. Abre varias pestañas (o
 
 Un *push* a `main` ejecuta `.github/workflows/deploy.yml`: comprueba que el frontend compila y el backend instala, copia `docker-compose.yml`, `frontend` y `backend` al servidor por SSH y ejecuta `docker compose up -d --build`. Secretos necesarios en GitHub: `SSH_HOST`, `SSH_USER`, `SSH_KEY`, `SSH_PORT`, `DEPLOY_PATH`.
 
-- El workflow **no copia `.env`**: tiene que existir ya en `DEPLOY_PATH` en el servidor.
+- El workflow **no copia `.env`**: tiene que existir ya en `DEPLOY_PATH` en el servidor, **con las variables `DB_*`** (si faltan, el compose usa `bombstation` / `change-me`, que no deben llegar a producción).
 - `docker-compose.yml` publica el frontend y el backend solo en `127.0.0.1`: delante hace falta un proxy inverso con HTTPS (sin HTTPS no hay cámara).
 - En producción, `TURN_HOST` debe ser la **IP pública** del servidor, y han de estar abiertos el puerto `3478` (TCP y UDP) y el rango UDP `49160-49200`.
 
@@ -148,7 +161,14 @@ Copia `.env.example` a `.env` y rellénalo. **El fichero `.env` nunca se sube al
 | `TURN_PORT` | Puerto del servidor TURN | `3478` |
 | `TURN_REALM` | *Realm* configurado en coturn | `bomb-station` |
 | `TURN_SECRET` | Secreto compartido entre backend y coturn para generar credenciales temporales (modo `use-auth-secret`). **Cámbialo en producción** | `change-me` |
+| `DB_USER` | Usuario de PostgreSQL (se crea con la base de datos la primera vez) | `bombstation` |
+| `DB_PASSWORD` | Contraseña de PostgreSQL. **Cámbiala en producción** | `change-me` |
+| `DB_NAME` | Nombre de la base de datos | `bombstation` |
 | `NODE_ENV` | Entorno de Node | `production` |
+
+> `DB_HOST` y `DB_PORT` no hace falta ponerlos: `docker-compose.yml` los fija a `db` y `5432`.
+>
+> Si cambias `DB_USER`, `DB_PASSWORD` o `DB_NAME` **después** de haber arrancado una vez, PostgreSQL no los vuelve a aplicar (ya existe el volumen). Borra el volumen con `docker compose down -v` o cambia las credenciales desde dentro de la BD.
 
 ---
 
@@ -182,15 +202,17 @@ Quién está en qué sala, quién está cerca de quién y por tanto **quién pue
 - **La solución de las averías nunca sale del servidor:** el panel de la sala recibe solo la parte pública; la solución está únicamente en el manual del operador. La avería se valida en el servidor.
 - **Vídeo entre navegadores (P2P):** el vídeo no pasa por nuestro servidor; Socket.IO solo transporta la señalización. El coturn propio, con credenciales temporales, cubre a quienes están detrás de un NAT.
 - **Phaser no habla con el servidor:** Vue gestiona Socket.IO y Pinia y se comunica con Phaser por un bus (`mitt`). Detalle en [`doc/arquitectura/bus-vue-phaser.md`](doc/arquitectura/bus-vue-phaser.md).
-- **Estado en memoria:** naves, partidas y llamadas viven en la memoria del servidor; si se reinicia, se pierden. No usamos base de datos.
+- **Estado en memoria, y resumen en la base de datos:** naves, partidas en curso y llamadas viven en la memoria del servidor (rápido y sin estado que sincronizar); si se reinicia, se pierden. Solo al **terminar** una partida se vuelca un resumen (jugadores, averías e intentos) a PostgreSQL en una transacción, y si la BD falla la partida no se ve afectada. Esquema: [`doc/arquitectura/estadisticas-er.png`](doc/arquitectura/estadisticas-er.png).
 
 ---
 
 ## 📌 Estado del proyecto
 
-**Funciona:** entrada, hangar (crear/unirse/listo/despegar), vídeo de introducción, movimiento multijugador, salas, intercom, videollamada por sala e intercom, averías con 8 mecánicas, manual con operador único y relevo, HUD, alarmas y sonidos, fin de partida (victoria/derrota).
+**Funciona:** entrada, hangar (crear/unirse/listo/despegar), vídeo de introducción, movimiento multijugador, salas y puertas automáticas, intercom, videollamada por sala e intercom, averías con 8 mecánicas, manual con operador único y relevo, HUD, alarmas y sonidos, fin de partida (victoria/derrota) y **registro de estadísticas en PostgreSQL** (`/api/stats/*`).
 
-**Pendiente o sin hacer:** pantalla de **informe de misión** (`/informe` es ahora una copia de la entrada), ranking, chat, vídeo por proximidad en pasillos y reconexión a media partida. La lista completa, con la deuda técnica conocida, está en el [protocolo](doc/protocol.md#8-deute-tècnic-i-incoherències-conegudes).
+**A medias:** la pantalla `/summary` muestra las estadísticas globales de la BD, pero el **MVP que enseña es inventado** (aleatorio) y todavía no usa las estadísticas de la partida recién jugada. El botón «Repetir» del modal de fin de partida no hace nada (el servidor no lo gestiona) y `/informe` sigue siendo una copia de la entrada.
+
+**Sin hacer:** chat, vídeo por proximidad en pasillos y reconexión a media partida. La lista completa, con la deuda técnica conocida, está en el [protocolo](doc/protocol.md#8-deute-tècnic-i-incoherències-conegudes).
 
 ---
 
