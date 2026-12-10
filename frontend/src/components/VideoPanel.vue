@@ -169,6 +169,10 @@ function reintentarCamara() {
           <small>No se ha podido conectar</small>
           <button type="button" class="btn" @click="reintentarPeer(peer.id)">Reintentar</button>
         </div>
+        <div v-else-if="peer.connectionState === 'connected'" class="sin-video">
+          <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
+          <small>Sin cámara ni micro</small>
+        </div>
         <div v-else class="sin-video">
           <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
           <small>Conectando…</small>
