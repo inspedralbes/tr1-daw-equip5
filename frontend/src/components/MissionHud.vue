@@ -67,13 +67,13 @@ function alTerminarPartida(datos) {
 onMounted(() => {
   socket.on('server:shipState', alRecibirShipState)
   socket.on('game:started', alIniciarPartida)
-  socket.on('game:ended', alTerminarPartida)
+  socket.on('server:gameOver', alTerminarPartida)
 })
 
 onUnmounted(() => {
   socket.off('server:shipState', alRecibirShipState)
   socket.off('game:started', alIniciarPartida)
-  socket.off('game:ended', alTerminarPartida)
+  socket.off('server:gameOver', alTerminarPartida)
 })
 </script>
 

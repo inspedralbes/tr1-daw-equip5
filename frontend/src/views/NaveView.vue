@@ -100,29 +100,30 @@ function reiniciarPartida() {
 }
 
 function abandonarNave() {
-  router.push('/summary') 
+  router.push('/summary')
 }
 
 onMounted(() => {
   iniciarMovimiento()
   iniciarWebRTC()
-  iniciarSonido() 
-  
+  iniciarSonido()
+
   socket.on('server:shipState', alRecibirShipState)
   socket.on('server:panelData', alRecibirPanel)
   socket.on('zone:entered', alEntrarZona)
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
-  
+
   // Feature: Eventos de fin de partida
-  socket.on('game:ended', (payload) => {
+  socket.on('server:gameOver', (payload) => {
     estadoPartida.value = payload.status
+    console.log('Estadísticas de la partida:', payload.stats)
   })
   socket.on('game:reset-to-lobby', () => {
     estadoPartida.value = null
-    shipStateGlobal.value = {} 
+    shipStateGlobal.value = {}
   })
-  
+
   window.addEventListener('keydown', alPulsarTeclaNave)
   bus.on('interact:console', pedirPanelConsola)
 })
@@ -132,15 +133,14 @@ onBeforeUnmount(() => {
   detenerWebRTC()
   detenerSonido() // Dev: Apagar sonido
   clearTimeout(timerReparado)
-  
   socket.off('server:shipState', alRecibirShipState)
   socket.off('server:panelData', alRecibirPanel)
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
-  socket.off('game:ended')
+  socket.off('server:gameOver')
   socket.off('game:reset-to-lobby')
-  
+
   window.removeEventListener('keydown', alPulsarTeclaNave)
   bus.off('interact:console', pedirPanelConsola)
 })
@@ -151,13 +151,8 @@ onBeforeUnmount(() => {
     <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
 
     <!-- Feature: Modulo Game Over independiente -->
-    <GameOverModal 
-      v-if="estadoPartida === 'won' || estadoPartida === 'lost'"
-      :status="estadoPartida"
-      :ship-state="shipStateGlobal"
-      @repeat="reiniciarPartida"
-      @leave="abandonarNave"
-    />
+    <GameOverModal v-if="estadoPartida === 'won' || estadoPartida === 'lost'" :status="estadoPartida"
+      :ship-state="shipStateGlobal" @repeat="reiniciarPartida" @leave="abandonarNave" />
 
     <header class="nave-estado" aria-label="Estado de la misión">
       <MissionHud />
@@ -195,17 +190,16 @@ onBeforeUnmount(() => {
     <!-- ===== Sala actual · Interacción disponible ===== -->
     <footer class="nave-barra" aria-label="Sala actual e interacciones">
       <ZonaFeedback />
+
       <div id="interacciones-nave" class="interacciones">
         <Transition name="aparecer">
-          <p v-if="avisoReparado" class="aviso-reparado" role="status">✔ Sistema reparado</p>
+          <p v-if="avisoReparado" class="aviso-reparado" role="status">
+            ✔ Sistema reparado
+          </p>
         </Transition>
+
         <Transition name="aparecer">
-          <button
-            v-if="averiaEnMiSala && !panelActual"
-            type="button"
-            class="btn btn-accion"
-            @click="pedirPanelConsola"
-          >
+          <button v-if="averiaEnMiSala && !panelActual" type="button" class="btn btn-accion" @click="pedirPanelConsola">
             <kbd class="tecla-atajo">E</kbd>
             Reparar la consola de esta sala
           </button>
@@ -214,14 +208,8 @@ onBeforeUnmount(() => {
     </footer>
 
     <ManualNoteModal :ship-state="shipStateGlobal" />
-    <RepairPanel
-      v-if="panelActual"
-      :panel="panelActual"
-      :error-msg="errorReparacion"
-      :fallos="fallosReparacion"
-      @close="panelActual = null"
-      @attempt="alIntentarReparar"
-    />
+    <RepairPanel v-if="panelActual" :panel="panelActual" :error-msg="errorReparacion" :fallos="fallosReparacion"
+      @close="panelActual = null" @attempt="alIntentarReparar" />
   </div>
 </template>
 
