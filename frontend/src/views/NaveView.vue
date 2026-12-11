@@ -133,10 +133,7 @@ onMounted(() => {
     estadoPartida.value = payload.status
     console.log('Estadísticas de la partida:', payload.stats)
   })
-  socket.on('game:reset-to-lobby', () => {
-    estadoPartida.value = null
-    shipStateGlobal.value = {}
-  })
+  socket.on('game:reset-to-lobby', alVolverAlHangar)
 
   window.addEventListener('keydown', alPulsarTeclaNave)
 })
@@ -152,7 +149,7 @@ onBeforeUnmount(() => {
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
   socket.off('server:gameOver')
-  socket.off('game:reset-to-lobby')
+  socket.off('game:reset-to-lobby', alVolverAlHangar)
 
   window.removeEventListener('keydown', alPulsarTeclaNave)
 })
