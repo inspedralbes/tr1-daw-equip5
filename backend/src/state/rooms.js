@@ -137,6 +137,10 @@ export function leaveRoom(socketId) {
     room.mission.operador = null
     room.mission.swapRequest = null
   }
+  // Cancelar la solicitud si quien la hizo abandona la nave.
+  if (room.mission?.swapRequest?.fromId === socketId) {
+    room.mission.swapRequest = null
+  }
 
   room.players.delete(socketId)
   room.introSkips.delete(socketId)
