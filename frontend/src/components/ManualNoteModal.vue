@@ -22,7 +22,7 @@ const swapRequest = computed(() => props.shipState?.swapRequest)
 
 const tripulantesEnSala = computed(() => {
   try {
-    const lista = playersStore?.players
+    const lista = playersStore.list
     if (!lista) return 0
     
     // Si es un Array normal
