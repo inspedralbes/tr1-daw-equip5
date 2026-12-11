@@ -9,33 +9,34 @@ import {
   startGame,
   getRoomOfPlayer,
   gameStartedPayload,
+  resetRoomForRematch,
 } from "../state/rooms.js";
 import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
 import { registrarSalidaJugador } from "../state/stats.js";
-import { guardarPartida } from "../db/statsRepository.js";
+import { leaveCall } from "../state/llamadas.js";
 
 export const LOBBY = "lobby";
 
-const CREATE_COOLDOWN_MS = 5000; 
-const EMPTY_ROOM_TTL_MS = 60_000; 
+const CREATE_COOLDOWN_MS = 5000;
+const EMPTY_ROOM_TTL_MS = 60_000;
 
 const MESSAGES = {
-  INVALID_PAYLOAD: "Dades de sala no vàlides",
-  MAP_NOT_FOUND: "El mapa no existeix",
-  ROOM_NOT_FOUND: "Aquesta nau ja no existeix",
-  ROOM_NAME_TAKEN: "Ja hi ha una sala amb aquest nom",
-  TOO_MANY_ROOMS: "Hi ha massa sales creades",
-  RATE_LIMITED: "Espera uns segons abans de crear una altra sala",
-  ROOM_FULL: "La nau està plena",
-  ROOM_IN_MISSION: "Aquesta nau ja ha enlairat",
-  ALREADY_IN_ROOM: "Ja ets en una altra nau",
-  NOT_IN_ROOM: "No ets en cap nau",
-  NOT_CAPTAIN: "Només el capità pot enlairar",
-  NOT_ENOUGH_PLAYERS: "Falten tripulants per enlairar",
-  NOT_EVERYONE_READY: "Encara no esteu tots a punt",
+  INVALID_PAYLOAD: "Datos de la nave no válidos",
+  MAP_NOT_FOUND: "El mapa no existe",
+  ROOM_NOT_FOUND: "Esta nave ya no existe",
+  ROOM_NAME_TAKEN: "Ya hay una nave con ese nombre",
+  TOO_MANY_ROOMS: "Hay demasiadas naves creadas",
+  RATE_LIMITED: "Espera unos segundos antes de crear otra nave",
+  ROOM_FULL: "La nave está llena",
+  ROOM_IN_MISSION: "Esta nave ya ha despegado",
+  ALREADY_IN_ROOM: "Ya estás en otra nave",
+  NOT_IN_ROOM: "No estás en ninguna nave",
+  NOT_CAPTAIN: "Solo el capitán puede despegar",
+  NOT_ENOUGH_PLAYERS: "Faltan tripulantes para despegar",
+  NOT_EVERYONE_READY: "Todavía no estáis todos listos",
 };
 
 const fail = (code) => ({
@@ -48,12 +49,7 @@ export const broadcastRooms = (io) =>
   io.to(LOBBY).emit("lobby:rooms-updated", { rooms: listRooms() });
 
 export function iniciarBucleMision(io, room) {
-  startRoomLoop(io, room, (_room, _payload, stats) => {
-    if (stats) {
-      guardarPartida(stats).catch((err) =>
-        console.error("No se ha podido guardar la partida en BD:", err.message)
-      );
-    }
+  startRoomLoop(io, room, () => {
     broadcastRooms(io);
   });
 }
@@ -156,5 +152,33 @@ export function registerLobbyHandlers(io, socket) {
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
     io.to(result.room.id).emit("intro:skip-progress", { count: 0, total: result.room.players.size });
     broadcastRooms(io);
+  });
+  // «Repetir» al acabar la partida: la nave vuelve al hangar con la misma tripulación.
+  // Basta con que lo pida uno: el servidor resetea la nave y avisa a todos.
+  socket.on("game:restart-request", (_payload, cb) => {
+    const responder = (respuesta) => typeof cb === "function" && cb(respuesta);
+
+    const room = getRoomOfPlayer(socket.id);
+    if (!room) return responder(fail("NOT_IN_ROOM"));
+
+    const estado = room.mission?.status;
+    if (estado !== "won" && estado !== "lost") {
+      return responder({
+        ok: false,
+        error: { code: "GAME_NOT_FINISHED", message: "La partida todavía no ha terminado" },
+      });
+    }
+
+    stopRoomLoop(room.id);
+    for (const jugador of room.players.values()) {
+      const s = io.sockets.sockets.get(jugador.id);
+      if (s) salirDeZona(s, room, jugador);
+      leaveCall(jugador.id);
+    }
+    resetRoomForRematch(room);
+
+    io.to(room.id).emit("game:reset-to-lobby", { room: summarize(room) });
+    broadcastRooms(io);
+    responder({ ok: true });
   });
 }

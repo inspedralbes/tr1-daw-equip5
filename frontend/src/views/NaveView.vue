@@ -94,12 +94,26 @@ function alSalirZona({ zoneId }) {
   }
 }
 
+// «Repetir»: el servidor resetea la nave y avisa a toda la tripulación con
+// 'game:reset-to-lobby' (ver alVolverAlHangar). El modal se cierra con ese aviso.
 function reiniciarPartida() {
   socket.emit('game:restart-request')
-  estadoPartida.value = null
 }
 
+function alVolverAlHangar() {
+  estadoPartida.value = null
+  shipStateGlobal.value = {}
+  panelActual.value = null
+  user.setZone(null)
+  game.reset()
+  router.push('/hangar')
+}
+
+// «Salir»: hay que dejar la nave también en el servidor; si no, seguiríamos
+// contando como tripulantes y bloquearíamos la nave.
 function abandonarNave() {
+  socket.emit('lobby:leave-room')
+  game.reset()
   router.push('/summary')
 }
 
@@ -119,13 +133,9 @@ onMounted(() => {
     estadoPartida.value = payload.status
     console.log('Estadísticas de la partida:', payload.stats)
   })
-  socket.on('game:reset-to-lobby', () => {
-    estadoPartida.value = null
-    shipStateGlobal.value = {}
-  })
+  socket.on('game:reset-to-lobby', alVolverAlHangar)
 
   window.addEventListener('keydown', alPulsarTeclaNave)
-  bus.on('interact:console', pedirPanelConsola)
 })
 
 onBeforeUnmount(() => {
@@ -139,10 +149,9 @@ onBeforeUnmount(() => {
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
   socket.off('server:gameOver')
-  socket.off('game:reset-to-lobby')
+  socket.off('game:reset-to-lobby', alVolverAlHangar)
 
   window.removeEventListener('keydown', alPulsarTeclaNave)
-  bus.off('interact:console', pedirPanelConsola)
 })
 </script>
 
