@@ -48,6 +48,12 @@ const fail = (code) => ({
 export const broadcastRooms = (io) =>
   io.to(LOBBY).emit("lobby:rooms-updated", { rooms: listRooms() });
 
+export function iniciarBucleMision(io, room) {
+  startRoomLoop(io, room, () => {
+    broadcastRooms(io);
+  });
+}
+
 export function registerLobbyHandlers(io, socket) {
   socket.join(LOBBY);
   let lastCreate = 0;
@@ -145,9 +151,6 @@ export function registerLobbyHandlers(io, socket) {
     cb({ ok: true });
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
     io.to(result.room.id).emit("intro:skip-progress", { count: 0, total: result.room.players.size });
-    startRoomLoop(io, result.room, () => {
-      broadcastRooms(io);
-    });
     broadcastRooms(io);
   });
   // «Repetir» al acabar la partida: la nave vuelve al hangar con la misma tripulación.
