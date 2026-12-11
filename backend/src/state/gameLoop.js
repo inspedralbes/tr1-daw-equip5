@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { initStats, registrarAveria, registrarIntentoReparacion, registrarLecturaManual, registrarCambioOperador, finalizeStats } from './stats.js'
-import { guardarPartida } from '../db/statsRepository.js' 
+import { guardarPartida } from '../db/statsRepository.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const manualesPath = path.join(__dirname, '../maps/averias-manuales.json')
@@ -60,15 +60,15 @@ function generarConfigAleatoria(plantilla) {
   if (plantilla.mecanica === 'simbolos') {
     const todos = ['Δ', 'Ψ', 'Ω', 'Σ', 'Φ', 'Θ', 'Λ', 'Γ']
     const correctos = shuffle(todos).slice(0, 3)
-    
+
     const remaining = todos.filter(sym => !correctos.includes(sym))
     const wrongOptions = shuffle(remaining).slice(0, 3)
     const opcionesFinales = shuffle([...correctos, ...wrongOptions])
 
-    return { 
-      secretConfig: { correctos }, 
-      publicConfig: { opciones: opcionesFinales }, 
-      textoManual: `Runas en ${nombreSala}: ${correctos.join(' -> ')}` 
+    return {
+      secretConfig: { correctos },
+      publicConfig: { opciones: opcionesFinales },
+      textoManual: `Runas en ${nombreSala}: ${correctos.join(' -> ')}`
     }
   }
   return { secretConfig: base, publicConfig: base, textoManual: null }
@@ -251,14 +251,14 @@ export function startRoomLoop(io, room, onGameOver) {
     if (mission.averias.length > 0) {
       const extraDrain = mission.averias.reduce((acc, a) => {
         const secs = (Date.now() - a.createdAt) / 1000
-        const multiplier = 1 + Math.floor(secs / 45) * 0.10 
+        const multiplier = 1 + Math.floor(secs / 45) * 0.10
         return acc + ((a.drenajeOxigenoExtra || 0.15) * multiplier)
       }, 0)
-      
+
       const caosMultiplier = 1 + (mission.averias.length * 0.05)
       drain = (0.05 + extraDrain) * caosMultiplier
     }
-    
+
     mission.integrity = Math.max(0, Number((mission.integrity - drain).toFixed(2)))
 
     io.to(room.id).emit('server:shipState', buildShipStatePayload(room))
@@ -314,6 +314,9 @@ export function finishRoomLoop(io, room, status, reason, onGameOver) {
     status,
     reason,
     timeRemaining: room.mission.timeRemaining,
+    elapsedSeconds: Math.floor(
+      (Date.now() - room.mission.startedAt) / 1000
+    ),
     integrity: Math.round(room.mission.integrity),
     stats: serializarStats(stats),
   }

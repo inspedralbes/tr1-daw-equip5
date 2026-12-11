@@ -33,6 +33,7 @@ const errorReparacion = ref('')
 const enIntercom = ref(0)
 
 const estadoPartida = ref(null) // 'won' o 'lost'
+const tiempoPartida = ref(0)
 
 const averiasGlobales = computed(() => shipStateGlobal.value.averias || [])
 const averiaEnMiSala = computed(() => averiasGlobales.value.find((a) => a.zoneId === user.zoneId))
@@ -128,9 +129,9 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
 
- // Guardar las estadísticas reales de la partida
 socket.on('server:gameOver', (payload) => {
   estadoPartida.value = payload.status
+  tiempoPartida.value = payload.elapsedSeconds ?? 0
 
   if (payload.stats) {
     sessionStorage.setItem('missionStats', JSON.stringify(payload.stats))
@@ -163,9 +164,14 @@ onBeforeUnmount(() => {
   <div class="nave">
     <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
 
-    <!-- Feature: Modulo Game Over independiente -->
-    <GameOverModal v-if="estadoPartida === 'won' || estadoPartida === 'lost'" :status="estadoPartida"
-      :ship-state="shipStateGlobal" @repeat="reiniciarPartida" @leave="abandonarNave" />
+    <GameOverModal
+  v-if="estadoPartida === 'won' || estadoPartida === 'lost'"
+  :status="estadoPartida"
+  :ship-state="shipStateGlobal"
+  :elapsed-seconds="tiempoPartida"
+  @repeat="reiniciarPartida"
+  @leave="abandonarNave"
+/>
 
     <header class="nave-estado" aria-label="Estado de la misión">
       <MissionHud />
