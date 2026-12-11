@@ -15,12 +15,11 @@ import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
 import { registrarSalidaJugador } from "../state/stats.js";
-import { guardarPartida } from "../db/statsRepository.js";
 
 export const LOBBY = "lobby";
 
-const CREATE_COOLDOWN_MS = 5000; 
-const EMPTY_ROOM_TTL_MS = 60_000; 
+const CREATE_COOLDOWN_MS = 5000;
+const EMPTY_ROOM_TTL_MS = 60_000;
 
 const MESSAGES = {
   INVALID_PAYLOAD: "Datos de la nave no válidos",
@@ -144,12 +143,7 @@ export function registerLobbyHandlers(io, socket) {
     cb({ ok: true });
     io.to(result.room.id).emit("game:started", gameStartedPayload(result.room));
     io.to(result.room.id).emit("intro:skip-progress", { count: 0, total: result.room.players.size });
-    startRoomLoop(io, result.room, (room, payload, stats) => {
-      if (stats) {
-        guardarPartida(stats).catch((err) =>
-          console.error("No se ha podido guardar la partida en BD:", err.message)
-        );
-      }
+    startRoomLoop(io, result.room, () => {
       broadcastRooms(io);
     });
     broadcastRooms(io);
