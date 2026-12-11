@@ -1,12 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { usePlayersStore } from '@/stores/players'
-import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
-const players = usePlayersStore()
-const user = useUserStore()
 
 const loading = ref(true)
 const dbError = ref(false)
@@ -17,16 +13,31 @@ const globalStats = ref({
 })
 const topJugadores = ref([])
 
+const missionStats = ref(null)
+
 const tripulanteMVP = computed(() => {
-  const lista = Array.isArray(players.list) ? players.list : Array.from(players.list?.values() || [])
-  const tripulacion = [{ nombre: user.nombre || 'Tú', id: user.id }, ...lista]
-  
-  if (tripulacion.length === 0) return null
-  
-  const ganador = tripulacion[Math.floor(Math.random() * tripulacion.length)]
-  const averiasReparadas = Math.floor(Math.random() * 5) + 1 // Mock de 1 a 5 averías
-  
-  return { nombre: ganador.nombre, puntuacion: averiasReparadas }
+  const stats = missionStats.value
+
+  if (!Array.isArray(stats?.jugadores) || !Array.isArray(stats?.averias)) {
+    return null
+  }
+
+  const puntuaciones = stats.jugadores.map((jugador) => {
+    const reparaciones = stats.averias.filter(
+      (averia) => averia.resueltaPorId === jugador.playerId
+    ).length
+
+    return {
+      nombre: jugador.playerName,
+      puntuacion: reparaciones
+    }
+  })
+
+  const ganador = puntuaciones
+    .filter((jugador) => jugador.puntuacion > 0)
+    .sort((a, b) => b.puntuacion - a.puntuacion)[0]
+
+  return ganador || null
 })
 
 async function fetchDatabaseStats() {
@@ -51,6 +62,14 @@ async function fetchDatabaseStats() {
 }
 
 onMounted(() => {
+  try {
+    const datos = sessionStorage.getItem('missionStats')
+    missionStats.value = datos ? JSON.parse(datos) : null
+  } catch (error) {
+    console.error('Error cargando estadísticas de misión:', error)
+    missionStats.value = null
+  }
+
   fetchDatabaseStats()
 })
 </script>

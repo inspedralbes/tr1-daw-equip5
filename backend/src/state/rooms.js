@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { registrarFinOperador } from './stats.js'
 
 const dir = new URL('../maps/', import.meta.url)
 
@@ -129,6 +130,18 @@ export function leaveRoom(socketId) {
   if (!room) return roomId // per seguretat: índex apuntava a una sala que ja no existeix
 
   const eraCapitan = room.capitanId === socketId
+
+  // Liberar el puesto de operador si abandona la nave.
+  if (room.mission?.operador === socketId) {
+    registrarFinOperador(room)
+    room.mission.operador = null
+    room.mission.swapRequest = null
+  }
+  // Cancelar la solicitud si quien la hizo abandona la nave.
+  if (room.mission?.swapRequest?.fromId === socketId) {
+    room.mission.swapRequest = null
+  }
+
   room.players.delete(socketId)
   room.introSkips.delete(socketId)
 

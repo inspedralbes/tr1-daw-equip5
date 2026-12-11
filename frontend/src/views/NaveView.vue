@@ -33,6 +33,7 @@ const errorReparacion = ref('')
 const enIntercom = ref(0)
 
 const estadoPartida = ref(null) // 'won' o 'lost'
+const tiempoPartida = ref(0)
 
 const averiasGlobales = computed(() => shipStateGlobal.value.averias || [])
 const averiaEnMiSala = computed(() => averiasGlobales.value.find((a) => a.zoneId === user.zoneId))
@@ -116,6 +117,14 @@ function abandonarNave() {
   game.reset()
   router.push('/summary')
 }
+function alTerminarPartida(payload) {
+  estadoPartida.value = payload.status
+  tiempoPartida.value = payload.elapsedSeconds ?? 0
+
+  if (payload.stats) {
+    sessionStorage.setItem('missionStats', JSON.stringify(payload.stats))
+  }
+}
 
 onMounted(() => {
   iniciarMovimiento()
@@ -128,11 +137,8 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
 
-  // Feature: Eventos de fin de partida
-  socket.on('server:gameOver', (payload) => {
-    estadoPartida.value = payload.status
-    console.log('Estadísticas de la partida:', payload.stats)
-  })
+socket.on('server:gameOver', alTerminarPartida)
+  
   socket.on('game:reset-to-lobby', alVolverAlHangar)
 
   window.addEventListener('keydown', alPulsarTeclaNave)
@@ -148,7 +154,7 @@ onBeforeUnmount(() => {
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
-  socket.off('server:gameOver')
+  socket.off('server:gameOver', alTerminarPartida)
   socket.off('game:reset-to-lobby', alVolverAlHangar)
 
   window.removeEventListener('keydown', alPulsarTeclaNave)
@@ -159,9 +165,14 @@ onBeforeUnmount(() => {
   <div class="nave">
     <IntroVideo v-if="game.introPendiente" @cerrar="game.cerrarIntro()" />
 
-    <!-- Feature: Modulo Game Over independiente -->
-    <GameOverModal v-if="estadoPartida === 'won' || estadoPartida === 'lost'" :status="estadoPartida"
-      :ship-state="shipStateGlobal" @repeat="reiniciarPartida" @leave="abandonarNave" />
+    <GameOverModal
+  v-if="estadoPartida === 'won' || estadoPartida === 'lost'"
+  :status="estadoPartida"
+  :ship-state="shipStateGlobal"
+  :elapsed-seconds="tiempoPartida"
+  @repeat="reiniciarPartida"
+  @leave="abandonarNave"
+/>
 
     <header class="nave-estado" aria-label="Estado de la misión">
       <MissionHud />

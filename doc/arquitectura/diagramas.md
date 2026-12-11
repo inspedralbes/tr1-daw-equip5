@@ -103,7 +103,7 @@ flowchart LR
 
     N -- "server:gameOver" --> FIN["Modal de fin de partida<br/>victoria / derrota"]
     FIN -- "Sortir" --> SUM["/summary<br/>estadísticas globales (BD)"]
-    FIN -. "Repetir (no implementado)" .-> N
+    FIN -- "Repetir · game:restart-request → game:reset-to-lobby" --> H
     N -- "Salir" --> H
 
     G{{"Guards de Vue Router<br/>sin nombre → /<br/>/nave/:id sin game:started de esa nave → /hangar<br/>ruta desconocida → /"}}

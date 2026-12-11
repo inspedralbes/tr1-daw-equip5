@@ -22,7 +22,7 @@ const swapRequest = computed(() => props.shipState?.swapRequest)
 
 const tripulantesEnSala = computed(() => {
   try {
-    const lista = playersStore?.players
+    const lista = playersStore.list
     if (!lista) return 0
     
     // Si es un Array normal
@@ -65,12 +65,22 @@ function responderRelevo(accept) {
   if (accept) modalAbierto.value = false 
 }
 
-socket.on('server:manualUpdate', (nuevoLog) => { logManual.value = nuevoLog })
-socket.on('client:forceOpenManual', () => { modalAbierto.value = true })
-socket.on('server:helpRequested', (datos) => {
-  avisoAyuda.value = datos; clearTimeout(timerAyuda)
-  timerAyuda = setTimeout(() => { avisoAyuda.value = null }, 6000)
-})
+function handleManualUpdate(nuevoLog) {
+  logManual.value = nuevoLog
+}
+
+function handleForceOpenManual() {
+  modalAbierto.value = true
+}
+
+function handleHelpRequested(datos) {
+  avisoAyuda.value = datos
+  clearTimeout(timerAyuda)
+
+  timerAyuda = setTimeout(() => {
+    avisoAyuda.value = null
+  }, 6000)
+}
 
 function alPulsarTeclaNota(e) {
   if ((e.key === 'f' || e.key === 'F') && e.target.tagName !== 'INPUT') {
@@ -117,8 +127,23 @@ watch(soyOperador, (ahoraSoyOp) => {
   }
 })
 
-onMounted(() => window.addEventListener('keydown', alPulsarTeclaNota))
-onUnmounted(() => { window.removeEventListener('keydown', alPulsarTeclaNota); clearTimeout(timerAyuda) })
+onMounted(() => {
+  window.addEventListener('keydown', alPulsarTeclaNota)
+
+  socket.on('server:manualUpdate', handleManualUpdate)
+  socket.on('client:forceOpenManual', handleForceOpenManual)
+  socket.on('server:helpRequested', handleHelpRequested)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', alPulsarTeclaNota)
+
+  socket.off('server:manualUpdate', handleManualUpdate)
+  socket.off('client:forceOpenManual', handleForceOpenManual)
+  socket.off('server:helpRequested', handleHelpRequested)
+
+  clearTimeout(timerAyuda)
+})
 </script>
 
 <template>
