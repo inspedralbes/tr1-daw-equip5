@@ -117,6 +117,14 @@ function abandonarNave() {
   game.reset()
   router.push('/summary')
 }
+function alTerminarPartida(payload) {
+  estadoPartida.value = payload.status
+  tiempoPartida.value = payload.elapsedSeconds ?? 0
+
+  if (payload.stats) {
+    sessionStorage.setItem('missionStats', JSON.stringify(payload.stats))
+  }
+}
 
 onMounted(() => {
   iniciarMovimiento()
@@ -129,14 +137,7 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
 
-socket.on('server:gameOver', (payload) => {
-  estadoPartida.value = payload.status
-  tiempoPartida.value = payload.elapsedSeconds ?? 0
-
-  if (payload.stats) {
-    sessionStorage.setItem('missionStats', JSON.stringify(payload.stats))
-  }
-})
+socket.on('server:gameOver', alTerminarPartida)
   
   socket.on('game:reset-to-lobby', alVolverAlHangar)
 
@@ -153,7 +154,7 @@ onBeforeUnmount(() => {
   socket.off('zone:entered', alEntrarZona)
   socket.off('zone:left', alSalirZona)
   socket.off('intercom:state', alCambiarIntercom)
-  socket.off('server:gameOver')
+  socket.off('server:gameOver', alTerminarPartida)
   socket.off('game:reset-to-lobby', alVolverAlHangar)
 
   window.removeEventListener('keydown', alPulsarTeclaNave)
