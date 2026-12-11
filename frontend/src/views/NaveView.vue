@@ -128,11 +128,15 @@ onMounted(() => {
   socket.on('zone:left', alSalirZona)
   socket.on('intercom:state', alCambiarIntercom)
 
-  // Feature: Eventos de fin de partida
-  socket.on('server:gameOver', (payload) => {
-    estadoPartida.value = payload.status
-    console.log('Estadísticas de la partida:', payload.stats)
-  })
+ // Guardar las estadísticas reales de la partida
+socket.on('server:gameOver', (payload) => {
+  estadoPartida.value = payload.status
+
+  if (payload.stats) {
+    sessionStorage.setItem('missionStats', JSON.stringify(payload.stats))
+  }
+})
+  
   socket.on('game:reset-to-lobby', alVolverAlHangar)
 
   window.addEventListener('keydown', alPulsarTeclaNave)
