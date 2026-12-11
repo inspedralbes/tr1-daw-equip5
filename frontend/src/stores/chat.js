@@ -35,7 +35,8 @@ export const useChatStore = defineStore('chat', {
             this.isOpen = false
         },
         toggle() {
-            this.isOpen ? this.close() : this.open()
+            if (this.isOpen) this.close()
+            else this.open()
         },
 
         clear() {
