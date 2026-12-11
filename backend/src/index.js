@@ -1,7 +1,7 @@
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
-import { registerLobbyHandlers, broadcastRooms } from "./handlers/lobby.js";
+import { registerLobbyHandlers, broadcastRooms, iniciarBucleMision } from "./handlers/lobby.js";
 import { registerRoomHandlers, avisarSalida } from "./handlers/room.js";
 import {
   registerMovimientoHandlers,
@@ -89,6 +89,9 @@ io.on("connection", (socket) => {
         count: room.introSkips.size,
         total: room.players.size,
       });
+      if (room.introSkips.size >= room.players.size && !room.mission) {
+        iniciarBucleMision(io, room);
+      }
     }
     eliminarUsuario(socket.id);
     enviarEstadoLobby();
