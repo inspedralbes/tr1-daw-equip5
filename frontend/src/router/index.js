@@ -3,7 +3,6 @@ import { useUserStore } from '@/stores/user'
 import { useGameStore } from '@/stores/game'
 import EntradaView from '@/views/EntradaView.vue'
 import HangarView from '@/views/HangarView.vue'
-import NaveView from '@/views/NaveView.vue'
 import InformeView from '@/views/InformeView.vue'
 import SummaryView from '@/views/SummaryView.vue'
 const router = createRouter({

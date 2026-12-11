@@ -52,7 +52,7 @@ onBeforeUnmount(() => {
       autoplay
       muted
       playsinline
-      @ended="emit('cerrar')"
+      @ended="votarSaltar"
     />
 
     <button v-if="!conSonido" type="button" class="btn sonido" @click="activarSonido">
