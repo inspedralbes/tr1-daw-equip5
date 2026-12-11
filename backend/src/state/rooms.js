@@ -192,6 +192,32 @@ export const gameStartedPayload = (room) => ({
   ship: { ...room.ship }
 })
 
+// Deja la nave lista para jugar otra partida con la misma tripulación (revancha).
+// El capitán se mantiene; todos pasan a "no listo" y sin posición en el mapa.
+export function resetRoomForRematch(room) {
+  room.enMision = false
+  room.endsAt = null
+  room.ship = null
+  room.mission = null
+  room.stats = null
+  delete room.status
+  room.introSkips = new Set()
+
+  const map = maps.get(room.mapId)
+  room.objects = new Map((map?.objects ?? []).map((o) => [o.id, structuredClone(o)]))
+
+  for (const jugador of room.players.values()) {
+    jugador.ready = false
+    delete jugador.x
+    delete jugador.y
+    delete jugador.dir
+    delete jugador.anim
+    jugador.zoneId = null
+    jugador.groupId = null
+    jugador.callId = null
+  }
+}
+
 // ---------- crear / esborrar sales ----------
 // Retorna { room } o { error: <codi del protocol> }
 export function createRoom({ name, mapId, maxPlayers }) {

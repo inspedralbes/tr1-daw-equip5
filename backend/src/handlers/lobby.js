@@ -9,12 +9,14 @@ import {
   startGame,
   getRoomOfPlayer,
   gameStartedPayload,
+  resetRoomForRematch,
 } from "../state/rooms.js";
 import { getUsuario } from "../state/usuarios.js";
 import { avisarSalida } from "./room.js";
 import { salirDeZona } from "./zonas.js";
 import { startRoomLoop, stopRoomLoop } from "../state/gameLoop.js";
 import { registrarSalidaJugador } from "../state/stats.js";
+import { leaveCall } from "../state/llamadas.js";
 
 export const LOBBY = "lobby";
 
@@ -147,5 +149,33 @@ export function registerLobbyHandlers(io, socket) {
       broadcastRooms(io);
     });
     broadcastRooms(io);
+  });
+  // «Repetir» al acabar la partida: la nave vuelve al hangar con la misma tripulación.
+  // Basta con que lo pida uno: el servidor resetea la nave y avisa a todos.
+  socket.on("game:restart-request", (_payload, cb) => {
+    const responder = (respuesta) => typeof cb === "function" && cb(respuesta);
+
+    const room = getRoomOfPlayer(socket.id);
+    if (!room) return responder(fail("NOT_IN_ROOM"));
+
+    const estado = room.mission?.status;
+    if (estado !== "won" && estado !== "lost") {
+      return responder({
+        ok: false,
+        error: { code: "GAME_NOT_FINISHED", message: "La partida todavía no ha terminado" },
+      });
+    }
+
+    stopRoomLoop(room.id);
+    for (const jugador of room.players.values()) {
+      const s = io.sockets.sockets.get(jugador.id);
+      if (s) salirDeZona(s, room, jugador);
+      leaveCall(jugador.id);
+    }
+    resetRoomForRematch(room);
+
+    io.to(room.id).emit("game:reset-to-lobby", { room: summarize(room) });
+    broadcastRooms(io);
+    responder({ ok: true });
   });
 }
