@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 
 const props = defineProps({
-  status: { type: String, required: true }, // 'won' o 'lost'
-  shipState: { type: Object, default: () => ({}) }
+  status: { type: String, required: true },
+  shipState: { type: Object, default: () => ({}) },
+  elapsedSeconds: { type: Number, default: 0 }
 })
 
 const emit = defineEmits(['repeat', 'leave'])
@@ -11,12 +12,12 @@ const emit = defineEmits(['repeat', 'leave'])
 const isWin = computed(() => props.status === 'won')
 
 const tiempoSobrevivido = computed(() => {
-  if (isWin.value) return '05:00'
-  const time = 300 - (props.shipState?.timeRemaining || 0)
+  const time = Math.max(0, Math.floor(props.elapsedSeconds))
   const min = Math.floor(time / 60)
   const sec = String(time % 60).padStart(2, '0')
-  return `${min}:${sec}`
-})
+
+  return `${String(min).padStart(2, '0')}:${sec}`
+})  
 </script>
 
 <template>
