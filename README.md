@@ -210,7 +210,7 @@ Quién está en qué sala, quién está cerca de quién y por tanto **quién pue
 
 **Funciona:** entrada, hangar (crear/unirse/listo/despegar), vídeo de introducción, movimiento multijugador, salas y puertas automáticas, intercom, videollamada por sala e intercom, averías con 8 mecánicas, manual con operador único y relevo, HUD, alarmas y sonidos, fin de partida (victoria/derrota) y **registro de estadísticas en PostgreSQL** (`/api/stats/*`).
 
-**A medias:** la pantalla `/summary` muestra las estadísticas globales de la BD, pero el **MVP que enseña es inventado** (aleatorio) y todavía no usa las estadísticas de la partida recién jugada. El botón «Repetir» del modal de fin de partida no hace nada (el servidor no lo gestiona) y `/informe` sigue siendo una copia de la entrada.
+**A medias:** la pantalla `/summary` muestra las estadísticas globales de la BD, pero el **MVP que enseña es inventado** (aleatorio) y todavía no usa las estadísticas de la partida recién jugada. La funcionalidad «Repetir» permite reiniciar la nave y volver al hangar con la misma tripulación. `/informe` sigue siendo una copia de la entrada.
 
 **Sin hacer:** chat, vídeo por proximidad en pasillos y reconexión a media partida. La lista completa, con la deuda técnica conocida, está en el [protocolo](doc/protocol.md#8-deute-tècnic-i-incoherències-conegudes).
 

@@ -448,28 +448,25 @@ Van sortir a versions anteriors (v1–v3) com a proposta i **no existeixen** al 
 | `GET /api/leaderboard` i SQLite | Rànquing i estadístiques | **Substituïts** per PostgreSQL i `GET /api/stats/*` (§3.7 i §3.8) |
 | Pantalla `/informe` (`InformeView.vue`) | Informe de misió | **No feta**: és una còpia de la vista d'entrada i el router encara la té registrada. L'informe real és `/summary` (`SummaryView.vue`, veure §8) |
 | `server:zoneEnter`, `server:zoneLeave`, `server:callStart`, `server:callEnd` | Noms antics de zona i trucada | **El servidor no els emet mai.** El client encara els escolta (`ZonaFeedback.vue`, `services/webrtc.js`) en paral·lel als nous `zone:*`: codi mort a esborrar |
-| `game:restart-request` (C→S) | El botó «Repetir» del modal de fi de partida el desa | **El servidor no l'escolta** |
-| `game:reset-to-lobby` (S→C) | `NaveView` l'escolta per tornar al hangar | **El servidor no l'emet mai** |
 | `rtc:leave` | El client l'emet a `VideoPanel.vue` | El servidor no l'escolta; no fa res |
 
 ---
 
 ## 8. Deute tècnic i incoherències conegudes
 
-1. **«Repetir» i `game:reset-to-lobby` no funcionen:** el botó emet `game:restart-request`, que el servidor ignora, i no es torna al hangar (§7). Per ara només va el botó «Sortir».
-2. **`/summary` és mig fet:** les estadístiques globals sí vénen de la BD (`/api/stats/*`), però l'**MVP és inventat** (`SummaryView.vue` tria un tripulant a l'atzar amb un nombre aleatori d'avaries). No usa les `stats` del `server:gameOver`. A més, la ruta no té *guard* (es pot obrir sense nom) i `NaveView` hi navega amb `router.push('/summary')`.
-3. **Dades fixes al client:** `GameOverModal.vue` suposa 300 s de partida (`'05:00'`), no llegeix la durada real de `stats.duracionSeg`.
-4. **Durada de la partida:** el bucle del servidor usa **300 s** (`SURVIVAL_TIME_SEC`), però `game:started` envia `endsAt` amb **10 min** (`MISSION_DURATION_MS` a `state/rooms.js`) i `ship.oxygen: 100`. El HUD s'ha de guiar per `server:shipState.timeRemaining` i `integrity`.
-5. **Dos formats d'*ack*** (§1.1). Unificar quan hi hagi temps.
-6. **Doble petició de panell en prémer E** (§3.6): `client:requestPanel` (real) i `client:consoleOpen` (cables de prova fixos) s'envien alhora i el client es queda amb l'últim `server:panelData`. Solució: que `client:consoleOpen` respongui amb el payload de `buildPanelPayload`, o treure'l i deixar només `client:requestPanel`. A més, `NaveView.vue` escolta el missatge del bus `interact:console`, que ningú emet (Phaser emet `console:interact`).
-7. **`crew:help-request` sense validar** que el destinatari sigui de la mateixa nau.
-8. **Proximitat sense avís al client** (§4.1 i §7).
-9. **Dues còpies del mapa**: Tiled al frontend (`frontend/public/assets/maps/nave.json`, que es **genera** amb els scripts de `frontend/scripts/mapa/`) i versió reduïda al servidor (`backend/src/maps/nave.json`). Després de regenerar el mapa cal executar `node backend/scripts/exportar-zonas.mjs`. Les **portes** (objectes `door` de Tiled, `game/Puertas.js`) només existeixen al client: s'obren per proximitat i el servidor no en sap res. Un mapa únic (`shared/`) seria millor.
-10. **`lobby:users-updated` va a tots els sockets**, no només al canal `lobby`.
-11. **`CORS_ORIGIN`** el defineix el `docker-compose` però el servidor Socket.IO no l'aplica (no es configura `cors`). Funciona perquè client i servidor comparteixen origen via nginx / proxy de Vite.
-12. **Àlies `webrtc:*`** i duplicació de missatges RTC (§4.2).
-13. **Sense límit de mida de grup** (`CALL_FULL` mai no s'emet).
-14. **Doble `server:gameOver` / `game:ended`** (§3.6) i el *fallback* que `handlers/room.js` fa a `client:requestPanel` quan l'avaria no té `mecanica`.
+1. **`/summary` és mig fet:** les estadístiques globals sí vénen de la BD (`/api/stats/*`), però l'**MVP és inventat** (`SummaryView.vue` tria un tripulant a l'atzar amb un nombre aleatori d'avaries). No usa les `stats` del `server:gameOver`. A més, la ruta no té *guard* (es pot obrir sense nom) i `NaveView` hi navega amb `router.push('/summary')`.
+2. **Dades fixes al client:** `GameOverModal.vue` suposa 300 s de partida (`'05:00'`), no llegeix la durada real de `stats.duracionSeg`.
+3. **Durada de la partida:** el bucle del servidor usa **300 s** (`SURVIVAL_TIME_SEC`), però `game:started` envia `endsAt` amb **10 min** (`MISSION_DURATION_MS` a `state/rooms.js`) i `ship.oxygen: 100`. El HUD s'ha de guiar per `server:shipState.timeRemaining` i `integrity`.
+4. **Dos formats d'*ack*** (§1.1). Unificar quan hi hagi temps.
+5. **Doble petició de panell en prémer E** (§3.6): `client:requestPanel` (real) i `client:consoleOpen` (cables de prova fixos) s'envien alhora i el client es queda amb l'últim `server:panelData`. Solució: que `client:consoleOpen` respongui amb el payload de `buildPanelPayload`, o treure'l i deixar només `client:requestPanel`. A més, `NaveView.vue` escolta el missatge del bus `interact:console`, que ningú emet (Phaser emet `console:interact`).
+6. **`crew:help-request` sense validar** que el destinatari sigui de la mateixa nau.
+7. **Proximitat sense avís al client** (§4.1 i §7).
+8. **Dues còpies del mapa**: Tiled al frontend (`frontend/public/assets/maps/nave.json`, que es **genera** amb els scripts de `frontend/scripts/mapa/`) i versió reduïda al servidor (`backend/src/maps/nave.json`). Després de regenerar el mapa cal executar `node backend/scripts/exportar-zonas.mjs`. Les **portes** (objectes `door` de Tiled, `game/Puertas.js`) només existeixen al client: s'obren per proximitat i el servidor no en sap res. Un mapa únic (`shared/`) seria millor.
+9. **`lobby:users-updated` va a tots els sockets**, no només al canal `lobby`.
+10. **`CORS_ORIGIN`** el defineix el `docker-compose` però el servidor Socket.IO no l'aplica (no es configura `cors`). Funciona perquè client i servidor comparteixen origen via nginx / proxy de Vite.
+11. **Àlies `webrtc:*`** i duplicació de missatges RTC (§4.2).
+12. **Sense límit de mida de grup** (`CALL_FULL` mai no s'emet).
+13. **Doble `server:gameOver` / `game:ended`** (§3.6) i el *fallback* que `handlers/room.js` fa a `client:requestPanel` quan l'avaria no té `mecanica`.
 
 ---
 
