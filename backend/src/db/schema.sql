@@ -46,3 +46,11 @@ CREATE INDEX IF NOT EXISTS idx_jugadores_partida_partida ON jugadores_partida(pa
 CREATE INDEX IF NOT EXISTS idx_averias_partida ON averias(partida_id);
 CREATE INDEX IF NOT EXISTS idx_intentos_averia ON intentos_reparacion(averia_id);
 CREATE INDEX IF NOT EXISTS idx_intentos_jugador ON intentos_reparacion(jugador_partida_id);
+
+-- Registro de peticiones de llamada (oferta WebRTC inicial de audio/vídeo)
+CREATE TABLE IF NOT EXISTS logs (
+  id SERIAL PRIMARY KEY,
+  creada_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  emisor_ip VARCHAR(45) NOT NULL,
+  receptor_ip VARCHAR(45) NOT NULL
+);

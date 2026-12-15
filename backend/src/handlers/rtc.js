@@ -1,4 +1,5 @@
 import { getRoomOfPlayer } from '../state/rooms.js'
+import { registrarPeticionRtc } from '../db/logsRepository.js'
 
 const MENSAJES_ERROR = {
   INVALID_PAYLOAD: 'Datos de señalización WebRTC no válidos',
@@ -49,6 +50,14 @@ export function registerRtcHandlers(io, socket) {
 
     const validacion = puedenHablar(socket.id, to)
     if (!validacion.ok) return emitirError(socket, validacion.code, to)
+
+    const receptorSocket = io.sockets.sockets.get(to)
+    if (receptorSocket) {
+      registrarPeticionRtc({
+        emisorIp: socket.handshake.address,
+        receptorIp: receptorSocket.handshake.address,
+      }).catch((err) => console.error('No se pudo registrar la petición RTC en logs:', err))
+    }
 
     io.to(to).emit('rtc:offer', { from: socket.id, sdp: datosSdp, signal: datosSdp })
     io.to(to).emit('webrtc:offer', { from: socket.id, sdp: datosSdp, signal: datosSdp })

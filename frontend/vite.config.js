@@ -10,12 +10,13 @@ export default defineConfig({
     }
   },
   server: {
+    host: true,
     proxy: {
       '/socket.io': {
-        target: 'http://localhost:3000',
+        target: process.env.BACKEND_PROXY_TARGET || 'http://localhost:3000',
         ws: true
       },
-      '/api': 'http://localhost:3000'
+      '/api': process.env.BACKEND_PROXY_TARGET || 'http://localhost:3000'
     }
   }
 })
