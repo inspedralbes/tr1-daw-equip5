@@ -2,6 +2,15 @@
 
 Aplicación web multijugador en tiempo real. Sois la tripulación de una nave averiada: os movéis por un mapa 2D, os veis por **videollamada** y tenéis que reparar las averías antes de que la nave se destruya.
 
+## ⚡ Arranque rápido
+
+```bash
+cp .env.example .env
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+Frontend con hot-reload en **http://localhost:5173**. Más detalle y otras opciones en [Instalación y ejecución](#️-instalación-y-ejecución).
+
 ## Integrantes
 
 * Claudia
@@ -102,7 +111,21 @@ Abre **http://localhost:8080** (el puerto sale de `FRONTEND_PORT`). Se levantan 
 
 Para pararlo: `docker compose down`. Los datos de la base de datos viven en el volumen `pgdata` y se conservan; para **borrarlos** usa `docker compose down -v`.
 
-### Opción 2: en desarrollo, sin Docker
+### Opción 2: con Docker, en desarrollo (hot-reload)
+
+El overlay `docker-compose.dev.yml` monta el código de `frontend/` y `backend/` dentro de los contenedores, así que los cambios se ven al momento, sin reconstruir la imagen:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+- **Frontend** (Vite, con recarga en caliente): **http://localhost:5173** (puerto `FRONTEND_DEV_PORT`, no el `FRONTEND_PORT` de nginx).
+- **Backend**: se reinicia solo al guardar (`node --watch`), en el mismo puerto `BACKEND_PORT` de siempre.
+- **Adminer** (inspeccionar la BD Postgres desde el navegador): **http://localhost:8081** (puerto `ADMINER_PORT`). Sistema `PostgreSQL`, servidor `db`, usuario/clave/BD los de tu `.env`.
+
+Este overlay es solo para desarrollo local: no se usa en producción ni lo toca el despliegue automático.
+
+### Opción 3: en desarrollo, sin Docker
 
 Abre dos terminales.
 
