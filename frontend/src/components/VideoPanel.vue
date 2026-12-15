@@ -162,7 +162,7 @@ function reintentarCamara() {
       </div>
 
       <!-- Vídeos remotos -->
-      <div v-for="peer in callStore.peerList" :key="peer.id" class="tarjeta">
+      <div v-for="peer in callStore.peerList" :key="peer.id" class="tarjeta tarjeta-remota">
         <video v-if="peer.stream" v-stream="peer.stream" class="video" autoplay playsinline />
         <div v-else-if="peer.connectionState === 'failed'" class="sin-video">
           <span class="inicial">{{ nombrePeer(peer.id).charAt(0).toUpperCase() }}</span>
@@ -226,6 +226,10 @@ function reintentarCamara() {
   background: var(--c-fondo-hundido);
   border: 1px solid var(--c-borde);
   border-radius: var(--radio-1);
+}
+
+.tarjeta-remota {
+  outline: 3px solid gold;
 }
 
 .video {
